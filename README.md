@@ -284,6 +284,10 @@ gutcheck agents usage                    # skills, plugins and MCP servers nobod
 gutcheck new --notify                    # only what is new since the last scan, as a desktop notification
 gutcheck ignore my-repo no-topics "internal tool"           # accept a finding, with the reason
 gutcheck baseline init && gutcheck drift                    # what every repo should have, and who differs
+gutcheck findings --fail-on error        # exit 3 if any repo has an error (for CI or a timer)
+gutcheck github search static site       # find a repo on GitHub; github mine lists your own
+gutcheck github clone owner/name --yes   # clone it into the scanned folder (leave off --yes to preview)
+gutcheck help fix                        # one command's help
 gutcheck --help
 ```
 
