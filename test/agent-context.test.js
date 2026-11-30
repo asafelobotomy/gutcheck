@@ -207,3 +207,23 @@ test('a plugin used through its commands, skills or subagents is not "unused"; o
   const used = { sessions: 9, tools: new Map(), servers: new Map(), skills: new Map(), commands: new Map([['demo:run', 2]]), agents: new Map([['agents-only:reviewer', 1]]), perRepo: new Map(), ruleHits: new Map() };
   assert.deepEqual(U.verdicts(inv, used, null, { home: '/h' }).map((v) => v.id), ['usage-plugin-idle']);
 });
+
+test('LSP: a broken ~/.claude/settings.json stops the plan with where the error is, not its text', async () => {
+  const bin = tmp('gutcheck-bin-');
+  const home = tmp('gutcheck-home-');
+  try {
+    fs.writeFileSync(path.join(bin, 'claude'), '#!/bin/sh\n'); fs.chmodSync(path.join(bin, 'claude'), 0o755);
+    fs.mkdirSync(path.join(home, '.claude'));
+    fs.writeFileSync(path.join(home, '.claude', 'settings.json'), '{\n  "permissions": {\n    "allow": [\n      "Bash(secret-ish *)"\n\t"Bash(x)"\n    ]\n  }\n}\n');
+    const r = { path: bin, name: 'x', git: {}, agents: { context: { lsp: [{ name: 'rust-analyzer-lsp', command: 'rust-analyzer', files: 9, installed: true, enabled: false, binary: true }] } } };
+    const env = { PATH: bin, CLAUDE_CONFIG_DIR: path.join(home, '.claude') };
+    const bad = await plan(r, { type: 'lsp-setup', plugin: 'rust-analyzer-lsp' }, { env });
+    assert.equal(bad.ok, false);
+    assert.match(bad.error, /settings\.json is not valid JSON \(line 5, column 2\)/);
+    assert.doesNotMatch(bad.error, /secret-ish/, 'the file\'s text stays out of the message');
+    fs.writeFileSync(path.join(home, '.claude', 'settings.json'), '{}\n');
+    const ok = await plan(r, { type: 'lsp-setup', plugin: 'rust-analyzer-lsp' }, { env });
+    assert.equal(ok.ok, true, ok.error);
+    assert.equal(ok.outsideRepo, true, 'a user-scope plugin changes the machine, not the repo');
+  } finally { rm(bin, home); }
+});

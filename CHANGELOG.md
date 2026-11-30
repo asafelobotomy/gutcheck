@@ -4,6 +4,11 @@ All notable changes to GutCheck. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Fixed
+
+- A failed Claude Code plugin set-up no longer skips the repo's other changes in the same run. The plugin is installed for your user, not the repo, so a fetch, commit or clean-up there now runs either way. Before, one failed `claude plugin enable` showed as "1 of 6 succeeded" with the rest skipped.
+- Set up for an LSP plugin now checks `~/.claude/settings.json` first. If it is not valid JSON, the review says so with the line and column (never the file's text), instead of a plugin step that fails with Claude Code's own error.
+
 ## [0.29.0] - 2026-11-25
 
 ### Added
