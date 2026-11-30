@@ -372,7 +372,7 @@ async function plan(repo, action, ctx = {}) {
       runsRepoCode: code.runsRepoCode || !!out.runsRepoCode, // npm-install says so itself
       // What recheck() inspects again just before the plan runs.
       inspected: { uses: out.uses || [], remotes: out.remotes || [], pushes: !!out.pushes, target: out.target || null, runsGit },
-      undo: out.undo || null,
+      undo: out.undo || null, outsideRepo: !!out.outsideRepo, // touches only the machine (service.js)
       body: out.body || null,
       note: [out.note, code.note].filter(Boolean).join(' ') || null,
       confirmName: RISK[risk] >= RISK.danger ? repo.name : null,
