@@ -7,132 +7,8 @@ const { createEngine } = require('./engine');
 const { printable: P, termSafe, jsonSafe } = require('./util');
 const { summarizeLocalOnly } = require('./local-only');
 const { version } = require('../package.json');
-
-const HELP = `GutCheck ${version}: health checks for every git repo in a folder.
-
-Usage: gutcheck <command> [options]
-
-  scan [folder]                 scan and list repos, worst first (default folder: the last one scanned here, else the app's)
-  new [--notify]                scan, then list only findings that were not there last scan; --notify
-                                also shows a desktop notification (for a cron job or systemd timer)
-  findings                      every finding; filter with --repo, --severity error|warn|info, --category
-  repo <name>                   one repo in full
-  report [repo]                 the Markdown fix plan ("Copy for LLM")
-  clutter [repo...]             caches, temp files, stray env files (read-only)
-  quality [repo...]             code-quality scan (read-only)
-  tests [repo...]               test review: missing, skipped and assertion-free tests, CI gaps,
-                                coverage and mutation results (read-only); run them with
-                                fix <repo> tests-run kind=coverage|mutation --yes
-  workspace                     workspace and machine advice (git config, disk, AI agent setup)
-  local-only                    repos holding work that exists only on this machine
-  remote [--clear-cache]        your GitHub repos not cloned in this folder: which were checked, which
-                                were left out and why, and the cache size; --clear-cache deletes
-                                GutCheck's copies of them. Turn remote repos on in the app's Settings
-  secrets                       secret files that exist only on this machine (env files, keys,
-                                credentials in your home folder) and whether they are backed up
-  secrets --backup [--yes]      preview copying every unbacked or changed one into the password
-                                manager linked in the app; --yes runs it (exit 2 if a file
-                                was left out because its vault item is taken)
-  secrets --verify              check the backed-up items are still in the password manager
-  secrets --skip <path> <reason...>
-                                don't back up that file (shown as skipped, with the reason)
-  actions                       actions that fix accepts, with parameters
-  fix <repo> <finding|action> [key=value...]
-                                plan a fix and show the exact commands; add --yes to run them
-                                (and --confirm <repo name> for dangerous ones)
-  fix <repo> all                every automatic fix for the repo in run order, and the choices
-                                only you can make (commit message, PRs...) with how to make them
-  ignore <repo> <finding> <reason...>
-                                accept a finding: it leaves the score and report, shown with the
-                                reason (--all for every repo, a trailing * matches a prefix)
-  unignore <repo> <finding>     stop ignoring it (--all for an every-repo ignore)
-  ignored                       every ignored finding and why
-  drift                         compare every repo with your baseline (baseline.json)
-  baseline init                 create a starting baseline.json to edit
-  agents usage [--live --yes]   which skills, plugins and MCP servers your agents use (reads only tool
-                                names from Claude Code's transcripts); --live --yes also starts each
-                                MCP server once to see whether it works
-  history                       changes GutCheck has made
-  mcp [--allow-actions [--allow-danger]]
-                                run as an MCP server on stdio (read-only unless --allow-actions;
-                                dangerous fixes also need --allow-danger)
-
-Options: --root <folder>  --deep  --json  --yes  --confirm <name>  --help  --version
---yes plans and runs in one go, without stopping at the preview: leave it off to read the commands first.
-         --remote / --no-remote  include or leave out GitHub repos not cloned here, for this run
-`;
-
-// key=value pairs for fix: numbers and booleans are converted, a,b,c becomes a list for list params.
-const LIST_PARAMS = new Set(['branches', 'paths', 'entries', 'hashes']);
-function parseValue(k, v) {
-  if (LIST_PARAMS.has(k)) return v.split(',').map((x) => x.trim()).filter(Boolean);
-  if (v === 'true' || v === 'false') return v === 'true';
-  if (/^\d+$/.test(v)) return Number(v);
-  return v;
-}
-
-// Everything the command line takes. A typo (--yess, "findigs") is an error before anything is scanned
-// or run, never a silent preview or a full scan followed by "unknown command".
-const COMMANDS = new Set(['help', 'mcp', 'scan', 'new', 'findings', 'repo', 'report', 'clutter', 'quality', 'tests', 'workspace', 'local-only', 'remote', 'secrets', 'actions', 'fix', 'ignore', 'unignore', 'ignored', 'drift', 'baseline', 'history', 'agents']);
-const FLAGS = new Set(['root', 'repo', 'severity', 'category', 'confirm', 'limit', 'skip', 'json', 'deep', 'yes', 'all', 'notify', 'help', 'version', 'remote', 'no-remote', 'clear-cache', 'backup', 'verify', 'live', 'allow-actions', 'allow-danger']);
-const VALUE_FLAGS = ['root', 'repo', 'severity', 'category', 'confirm', 'limit', 'skip'];
-function usageError(cmd, f) {
-  const bad = Object.keys(f).find((k) => !FLAGS.has(k));
-  if (bad != null) return `unknown option --${P(bad)}`;
-  const empty = VALUE_FLAGS.find((k) => k in f && (typeof f[k] !== 'string' || !f[k] || f[k].startsWith('--')));
-  if (empty) return `--${empty} needs a value`;
-  if (f.severity && !['error', 'warn', 'info'].includes(f.severity)) return '--severity is error, warn or info';
-  if (cmd && !COMMANDS.has(cmd)) return `unknown command "${P(cmd)}"`;
-  return null;
-}
-
-function parseArgs(argv) {
-  const o = { _: [], flags: {} };
-  const takesValue = new Set(['root', 'repo', 'severity', 'category', 'confirm', 'limit', 'skip']);
-  for (let i = 0; i < argv.length; i++) {
-    const a = argv[i];
-    if (a.startsWith('--')) {
-      const [k, inline] = a.slice(2).split(/=(.*)/s);
-      if (takesValue.has(k)) o.flags[k] = inline !== undefined ? inline : argv[++i];
-      else o.flags[k] = true;
-    } else o._.push(a);
-  }
-  return o;
-}
-
-const icon = { error: '✖', warn: '!', info: '·' };
-
-function printRepos(r, out) {
-  out(`${r.root}: ${r.count} repos, average health ${r.averageScore ?? '-'}/100\n`);
-  for (const x of r.repos) {
-    if (x.error) { out(`  ${x.name.padEnd(28)} scan failed: ${x.error}`); continue; }
-    const git = [x.dirty ? `${x.dirty} uncommitted` : '', x.ahead ? `${x.ahead} unpushed` : '', x.behind ? `${x.behind} behind` : ''].filter(Boolean).join(', ');
-    const tag = x.source === 'remote' ? ` [remote${x.partial ? ', GitHub checks only' : ''}]` : '';
-    out(`  ${x.grade} ${String(x.score).padStart(3)}  ${x.name.padEnd(28)} ${x.errors}E ${x.warnings}W ${x.info}I${git ? `  (${git})` : ''}${tag}`);
-  }
-}
-
-const kb = (n) => (n >= 1024 ** 3 ? `${(n / 1024 ** 3).toFixed(1)} GB` : n >= 1024 ** 2 ? `${Math.round(n / 1024 ** 2)} MB` : `${Math.round((n || 0) / 1024)} KB`);
-function printRemote(r, out) {
-  const st = r.status;
-  if (!st || !st.ran) out('Remote repos are off. Turn them on in the app\'s Settings, or pass --remote.');
-  else if (st.error) out(`Remote repos not checked: ${st.error}`);
-  else {
-    out(`${st.included} remote repo${st.included === 1 ? '' : 's'} checked${st.cloned ? `, ${st.cloned} downloaded or updated` : ''}.`);
-    if (st.excluded.length) { out('Left out:'); st.excluded.forEach((x) => out(`  ${x.owner}/${x.name}: ${x.why}`)); }
-  }
-  out(`Cache: ${kb(r.cacheBytes)}`);
-}
-
-function printFindings(r, out) {
-  let last = null;
-  for (const f of r.findings) {
-    if (f.repo !== last) { out(`\n${f.repo}`); last = f.repo; }
-    out(`  ${icon[f.severity]} ${f.title}  [${f.id}]${f.fix ? `  fix: gutcheck fix ${f.repo} ${f.id}` : ''}`);
-    if (f.detail) out(`      ${String(f.detail).slice(0, 300)}`);
-  }
-  out(`\n${r.total} finding(s)${r.total > r.findings.length ? `, first ${r.findings.length} shown (--limit)` : ''}.`);
-}
+const { HELP, parseArgs, usageError, commandHelp, parseValue, nearest } = require('./cli-args');
+const { icon, kb, printRepos, printRemote, printFindings, printRepoDetail, printClutter, printQuality, printActions, printHistory, printGitHubList } = require('./cli-print');
 
 // gutcheck fix <repo> all: every automatic fix in run order; --yes runs them (each plan in turn).
 async function fixAll(engine, repo, f, out, err) {
@@ -205,6 +81,42 @@ async function secretsCmd(engine, f, rest, out, err, json) {
   return 0;
 }
 
+// gutcheck github search|mine|clone|fork: the app's From GitHub view. clone and fork go plan, preview,
+// then run with --yes, like fix; a clone lands in the scanned folder and nowhere else.
+async function githubCmd(engine, rest, f, out, err, done) {
+  const [sub, ...args] = rest;
+  if (sub === 'search') {
+    if (!args.join(' ').trim()) { err('gutcheck: usage: gutcheck github search <words...>'); return 1; }
+    return done(await engine.github.search(args.join(' ')), printGitHubList);
+  }
+  if (sub === 'mine') return done(await engine.github.mine(), printGitHubList);
+  const refs = args.map((x) => { const m = /^(?:https:\/\/github\.com\/)?([^/\s]+)\/([^/\s]+?)(?:\.git)?\/?$/.exec(x); return m ? { owner: m[1], name: m[2], kind: sub } : { bad: x }; });
+  if (!refs.length || (sub === 'fork' && refs.length > 1)) { err(`gutcheck: usage: gutcheck github ${sub} <owner/name>${sub === 'clone' ? '...' : ''}`); return 1; }
+  const bad = refs.find((r) => r.bad != null);
+  if (bad) { err(`gutcheck: "${P(bad.bad)}" is not owner/name (or a github.com link).`); return 1; }
+  const p = await engine.github.plan(refs);
+  if (!p.ok) return done(p);
+  const plans = p.plans.filter((x) => x.ok);
+  const refused = p.plans.filter((y) => !y.ok && !y.nothing);
+  for (const x of p.plans.filter((y) => y.nothing)) out(`${x.repoName}: ${x.error}`);
+  for (const x of refused) err(`gutcheck: ${x.repoName ? `${x.repoName}: ` : ''}${x.error}`);
+  for (const x of plans) {
+    out(`${x.title}  (risk: ${x.risk})`);
+    x.display.forEach((d) => out(`  $ ${d.text}`));
+    (x.warnings || []).forEach((w) => out(`  ! ${w}`));
+    out(`  ${x.note}\n  undo: ${x.undo}`);
+  }
+  if (!plans.length) return refused.length ? 1 : 0;
+  if (!f.yes) { out('\nNothing was run. Add --yes to run exactly these commands.'); return 0; }
+  const r = await engine.github.apply(plans.map((x) => x.token));
+  for (const x of r.results) {
+    out(`${x.ok ? 'ok    ' : 'FAILED'}  ${x.title || x.repoName || ''}${x.dir ? `  ->  ${x.dir}` : ''}`);
+    if (x.error) err(`gutcheck: ${x.error}`);
+    for (const st of x.results || []) if (!st.ok && st.out) out(`    ${st.out.replace(/\n/g, '\n    ')}`);
+  }
+  return r.ok && !refused.length ? 0 : 1;
+}
+
 // engineOpts: extra createEngine options (tests stub GitHub and the remote cache through it).
 async function main(argv, { out: rawOut = (s) => process.stdout.write(s + '\n'), err: rawErr = (s) => process.stderr.write(s + '\n'), env = process.env, engineOpts = {} } = {}) {
   // Every line printed: repo, branch, file and PR names are someone else's text.
@@ -213,14 +125,21 @@ async function main(argv, { out: rawOut = (s) => process.stdout.write(s + '\n'),
   const a = parseArgs(argv);
   const [cmd, ...rest] = a._;
   const f = a.flags;
-  const bad = usageError(cmd, f);
-  if (bad) { err(`gutcheck: ${bad}. Try gutcheck --help.`); return 1; }
+  const bad = usageError(cmd, f, rest);
+  if (bad) { err(`gutcheck: ${bad}. Try gutcheck ${cmd && !/^unknown command/.test(bad) ? `help ${P(cmd)}` : '--help'}.`); return 1; }
   if (f.version) { out(version); return 0; }
-  if (!cmd || f.help || cmd === 'help') { out(HELP); return cmd || f.help ? 0 : 1; }
+  if (!cmd || f.help || cmd === 'help') {
+    const topic = cmd === 'help' ? rest[0] : cmd;
+    if (!topic) { out(HELP); return cmd || f.help ? 0 : 1; }
+    const h = commandHelp(topic);
+    if (!h) { err(`gutcheck: no command "${P(topic)}". Try gutcheck --help.`); return 1; }
+    out(h);
+    return 0;
+  }
   if (cmd === 'mcp') { await require('./mcp').start({ allowActions: !!f['allow-actions'], allowDanger: !!f['allow-danger'] }); return 0; }
 
   // fix is explicit, so the CLI may plan; it still runs nothing without --yes.
-  const engine = createEngine({ allowActions: cmd === 'fix', env, via: 'cli', ...engineOpts });
+  const engine = createEngine({ allowActions: cmd === 'fix' || (cmd === 'github' && ['clone', 'fork'].includes(rest[0])), env, via: 'cli', ...engineOpts });
   const json = (v) => rawOut(jsonSafe(JSON.stringify(v, null, 2)));
   const scanned = async () => {
     const s = await engine.scan({ root: f.root || (cmd === 'scan' ? rest[0] : undefined), deep: !!f.deep, recordSeen: cmd === 'new', remote: f.remote ? true : f['no-remote'] ? false : undefined, onProgress: (d, t) => { if (process.stderr.isTTY) process.stderr.write(`\rScanning ${d}/${t}…`); } });
@@ -232,26 +151,37 @@ async function main(argv, { out: rawOut = (s) => process.stdout.write(s + '\n'),
     if (f.json || !print) json(r); else print(r, out);
     return 0;
   };
+  // --fail-on <severity>: exit 3 when any of these findings is that bad or worse (CI, cron jobs).
+  const rank = { error: 0, warn: 1, info: 2 };
+  const failOn = (code, list) => (code === 0 && f['fail-on'] && list.some((x) => rank[x.severity] <= rank[f['fail-on']]) ? 3 : code);
 
-  if (cmd === 'actions') return done(engine.actions());
+  if (cmd === 'actions') return done(engine.actions(), printActions);
   if (cmd === 'baseline') {
     if (rest[0] !== 'init') { err('gutcheck: usage: gutcheck baseline init'); return 1; }
     const r = await engine.drift({ init: true });
     out(`${r.created ? 'Created' : 'Already there'}: ${r.file}. Edit "require" and "skip" in it, then run gutcheck drift.`);
     return r.ok ? 0 : 1;
   }
-  if (cmd === 'history') return done(engine.history({ limit: Number(f.limit) || 50 }), (r) => r.entries.forEach((e) => out(`${e.ts}  ${e.ok ? 'ok    ' : 'FAILED'}  ${e.repo}: ${e.title}${e.via ? `  (${e.via})` : ''}`)));
+  if (cmd === 'history') return done(engine.history({ limit: Number(f.limit) || 50 }), printHistory);
 
   if (cmd === 'remote' && f['clear-cache']) return done(await engine.remote({ clearCache: true }), (r) => out(`Cleared the remote repo cache (${kb(r.freedBytes)}).`));
 
   const s = await scanned();
   if (!s.ok && cmd !== 'scan') { err(`gutcheck: ${s.error}`); return 1; }
   switch (cmd) {
-    case 'scan': if (!s.ok) { err(`gutcheck: ${s.error}`); return 1; } return done(await engine.repos(), printRepos);
-    case 'findings': return done(await engine.findings({ repo: f.repo, severity: f.severity, category: f.category, limit: Number(f.limit) || 1000 }), printFindings);
+    case 'scan': {
+      if (!s.ok) { err(`gutcheck: ${s.error}`); return 1; }
+      const code = done(await engine.repos(), printRepos);
+      return f['fail-on'] ? failOn(code, (await engine.findings({ limit: 1000 })).findings || []) : code;
+    }
+    case 'findings': {
+      const r = await engine.findings({ repo: f.repo, severity: f.severity, category: f.category, limit: Number(f.limit) || 1000 });
+      if (r.ok && f.category && !r.total && !r.categories.some((c) => c.toLowerCase() === f.category.toLowerCase())) { err(`gutcheck: no category "${P(f.category)}". Categories here: ${r.categories.join(', ')}.`); return 1; }
+      return failOn(done(r, printFindings), r.findings || []);
+    }
     case 'new': {
       const r = await engine.fresh();
-      if (!r.ok || f.json) return done(r);
+      if (!r.ok || f.json) return failOn(done(r), r.findings || []);
       if (!r.compared) { out('First scan of this workspace: nothing to compare with yet. The next run lists what is new.'); return 0; }
       if (!r.findings.length) { out('No new findings since the last scan.'); return 0; }
       r.findings.forEach((x) => out(`${icon[x.severity]} ${x.repo}: ${x.title}  [${x.id}]`));
@@ -260,7 +190,7 @@ async function main(argv, { out: rawOut = (s) => process.stdout.write(s + '\n'),
         // notify-send hands the body to the daemon as markup: workflow and branch names in it are others' text.
         if (n) await require('./exec').run('notify-send', ['--app-name=GutCheck', '--', n.title, n.body.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')]);
       }
-      return 0;
+      return failOn(0, r.findings);
     }
     case 'ignore': case 'unignore': {
       const [repo, id, ...why] = f.all ? [null, ...rest] : rest;
@@ -274,7 +204,6 @@ async function main(argv, { out: rawOut = (s) => process.stdout.write(s + '\n'),
       for (const x of r.rules) out(`  ${x.missing.length ? '!' : '✓'} ${x.label.padEnd(34)} ${x.ok} ok${x.missing.length ? `, missing in ${x.missing.join(', ')}` : ''}`);
     });
     case 'agents': {
-      if (rest[0] !== 'usage') { err('gutcheck: usage: gutcheck agents usage [--live --yes]'); return 1; }
       if (f.live && !f.yes) { err('gutcheck: --live starts every configured MCP server (runs their code). Add --yes to agree.'); return 1; }
       return done(await engine.agentUsage({ live: !!(f.live && f.yes) }), (r) => {
         out(`${r.sessions} sessions in the last 28 days; ${r.inventory.plugins} plugins, ${r.inventory.servers} MCP servers, ${r.inventory.skills} skills.`);
@@ -284,11 +213,12 @@ async function main(argv, { out: rawOut = (s) => process.stdout.write(s + '\n'),
         if (r.note) out(r.note);
       });
     }
-    case 'repo': return done(await engine.repoDetail({ repo: rest[0] }));
+    case 'repo': return done(await engine.repoDetail({ repo: rest[0] }), printRepoDetail);
     case 'remote': return done(await engine.remote(), printRemote);
     case 'report': { const r = await engine.report({ repo: rest[0] }); if (!r.ok) return done(r); out(r.text); return 0; }
-    case 'clutter': return done(await engine.clutter({ repos: rest }));
-    case 'quality': return done(await engine.quality({ repos: rest }));
+    case 'clutter': return done(await engine.clutter({ repos: rest }), printClutter);
+    case 'quality': return done(await engine.quality({ repos: rest }), printQuality);
+    case 'github': return githubCmd(engine, rest, f, out, err, done);
     case 'tests': return done(await engine.tests({ repos: rest }), (r) => r.repos.forEach((x) => { out(`\n${x.name}: ${x.testCases} tests in ${x.testFiles} files${x.results && x.results.coverage ? `, coverage ${x.results.coverage.percent}%` : ''}${x.results && x.results.mutation ? `, mutation score ${x.results.mutation.score}%` : ''}`); (x.advice || []).forEach((a) => out(`  ${icon[a.severity]} ${a.title}${a.fix ? `  (gutcheck fix ${x.name} tests-run kind=${a.fix.kind}${a.fix.stack ? ` stack=${a.fix.stack}` : ''})` : ''}\n      ${String(a.detail).slice(0, 300)}`)); }));
     case 'secrets': return secretsCmd(engine, f, rest, out, err, json);
     case 'local-only': return done(await engine.localOnly(), (r) => { if (!r.repos.length) out('No repo holds work that exists only on this machine.'); r.repos.forEach((x) => out(`${P(x.repo)}: ${summarizeLocalOnly(x)}`)); });
@@ -302,7 +232,13 @@ async function main(argv, { out: rawOut = (s) => process.stdout.write(s + '\n'),
       const p = await engine.plan({ items: [isAction ? { repo, action: { type: what, ...params } } : { repo, finding: what, params }] });
       if (!p.ok) return done(p);
       const plan = p.plans[0];
-      if (!plan.ok) { err(`gutcheck: ${plan.error}`); return 1; }
+      if (!plan.ok) {
+        // A mistyped finding id or action: name the closest of this repo's findings and the actions.
+        const ids = /^No finding /.test(plan.error || '') && ((await engine.findings({ repo, limit: 1000 })).findings || []).map((x) => x.id);
+        const near = ids && nearest(what, [...ids, ...Object.keys(engine.actions().actions)]);
+        err(`gutcheck: ${plan.error}${ids ? `${near ? ` Did you mean ${P(near)}?` : ''} See its findings: gutcheck repo ${P(repo)}. Actions: gutcheck actions.` : ''}`);
+        return 1;
+      }
       out(`${plan.title}  (risk: ${plan.risk}, ${plan.repo})`);
       plan.commands.forEach((c) => out(`  $ ${c}`));
       (plan.warnings || []).forEach((w) => out(`  ! ${w}`));

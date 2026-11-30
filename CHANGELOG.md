@@ -4,6 +4,17 @@ All notable changes to GutCheck. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Added
+
+- `gutcheck github search|mine|clone|fork`: the From GitHub view on the command line. Search GitHub, list your own repos with which are cloned here, and clone or fork into the scanned folder. Clone and fork show the exact `gh` command first and run only with `--yes`; Read-only mode stops them, and each one is recorded in History.
+- `--fail-on error|warn|info` for `scan`, `findings` and `new`: exit 3 when a finding is that bad or worse, for CI jobs and timers.
+- `gutcheck help <command>` (or `<command> --help`) shows that command alone, and `-h` and `-V` work as `--help` and `--version`.
+
+### Changed
+
+- `repo`, `clutter`, `quality` and `actions` print readable text instead of JSON; `--json` still gives the data. `history` says so when GutCheck has changed nothing yet.
+- A mistyped command, option, subcommand, finding id or action names the nearest real one ("did you mean findings?"). `--limit` must be a whole number, and an unknown `--category` lists the categories that exist instead of printing nothing.
+
 ## [0.29.0] - 2026-11-25
 
 ### Added
