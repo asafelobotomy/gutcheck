@@ -4,6 +4,18 @@ All notable changes to GutCheck. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+## [0.34.0] - 2026-12-10
+
+### Added
+
+- **More than one workspace folder.** Repos in up to ten more folders join every scan of the main workspace folder: "+ Folder" next to Browse… in the window (remove one with its ×), `gutcheck setup --uq --add-workspace <folder>` / `--remove-workspace <folder>`, and "More folders" on uQ Settings' GutCheck page. History, trends and "new since the last scan" stay with the main folder; a scan of any other folder is still that folder only.
+- **Dolphin's right-click Git menu**: `gutcheck-bin` installs `/usr/share/kio/servicemenus/gutcheck-git.desktop` with Fetch, Pull, Push and Open in GutCheck. They run straight away through the new `gutcheck quick fetch|pull|push <folder> --notify` and say how it went in a notification; anything that would need a preview (a pull that can't fast-forward, say) is refused and sent to GutCheck or uQportal. uQportal skips this menu (`X-uQportal-Hide=true`), since it has its own Git submenu.
+- **`gutcheck dots <folder> --json`**: one word per repo directly inside the folder (clean, changed, ahead, behind, conflict), from local git only, for uQportal's optional folder dots (`Dots=` in the menu file, uQportal 0.20.0+).
+
+### Changed
+
+- The uQportal menu file moved from `uq/uqportal/` to `desktop/uqportal/` in the source tree (uQ's integration check only allows its own folders under `uq/`); it is installed to the same place.
+
 ## [0.33.0] - 2026-12-10
 
 ### Added
@@ -497,7 +509,8 @@ All notable changes to GutCheck. The format follows [Keep a Changelog](https://k
 
 - First release: health checks for every git repo in a folder.
 
-[Unreleased]: https://github.com/asafelobotomy/gutcheck/compare/v0.33.0...HEAD
+[Unreleased]: https://github.com/asafelobotomy/gutcheck/compare/v0.34.0...HEAD
+[0.34.0]: https://github.com/asafelobotomy/gutcheck/compare/v0.33.0...v0.34.0
 [0.33.0]: https://github.com/asafelobotomy/gutcheck/compare/v0.32.0...v0.33.0
 [0.32.0]: https://github.com/asafelobotomy/gutcheck/compare/v0.31.0...v0.32.0
 [0.31.0]: https://github.com/asafelobotomy/gutcheck/compare/v0.30.0...v0.31.0

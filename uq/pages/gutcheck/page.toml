@@ -24,6 +24,11 @@ id = "workspace"
 label = "Workspace folder"
 keywords = ["folder", "projects", "root", "where"]
 
+[[setting]]
+id = "folders"
+label = "More folders"
+keywords = ["folders", "more", "extra", "add", "several", "roots"]
+
 [requires]
 bins = ["gutcheck"]
 
@@ -63,6 +68,21 @@ timeout_ms = 30000
 [[command]]
 id = "workspace"
 argv = ["/usr/bin/gutcheck", "--ozone-platform=headless", "--cli", "setup", "--uq", "--json", "--workspace"]
+output = "json"
+timeout_ms = 30000
+args = [{ name = "folder", pattern = '^(~|/)[^\x00-\x1f]{0,1000}$' }]
+
+# One more folder whose repos join every scan (up to ten), or one less.
+[[command]]
+id = "workspace-add"
+argv = ["/usr/bin/gutcheck", "--ozone-platform=headless", "--cli", "setup", "--uq", "--json", "--add-workspace"]
+output = "json"
+timeout_ms = 30000
+args = [{ name = "folder", pattern = '^(~|/)[^\x00-\x1f]{0,1000}$' }]
+
+[[command]]
+id = "workspace-remove"
+argv = ["/usr/bin/gutcheck", "--ozone-platform=headless", "--cli", "setup", "--uq", "--json", "--remove-workspace"]
 output = "json"
 timeout_ms = 30000
 args = [{ name = "folder", pattern = '^(~|/)[^\x00-\x1f]{0,1000}$' }]

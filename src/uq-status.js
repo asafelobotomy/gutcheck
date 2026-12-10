@@ -42,7 +42,7 @@ function repoRow(r) {
 }
 
 // results: the workspace scan's results. roots: every workspace folder this status covers.
-function buildStatus(root, results, { now = Date.now(), deep = false } = {}) {
+function buildStatus(root, results, { now = Date.now(), deep = false, extraRoots = [] } = {}) {
   const list = (results || []).filter(Boolean);
   const ok = list.filter((r) => !r.error);
   const all = ok.flatMap((r) => (r.findings || []).map((f) => ({ r, f })));
@@ -57,7 +57,7 @@ function buildStatus(root, results, { now = Date.now(), deep = false } = {}) {
   const errors = all.filter(({ f }) => f.severity === 'error').length;
   const warnings = all.filter(({ f }) => f.severity === 'warn').length;
   return {
-    version: VERSION, ts: now, root, roots: root ? [root] : [], deep: !!deep,
+    version: VERSION, ts: now, root, roots: root ? [root, ...extraRoots] : [], deep: !!deep,
     count: list.length, failed: list.length - ok.length,
     averageScore: ok.length ? Math.round(ok.reduce((n, r) => n + (r.score || 0), 0) / ok.length) : null,
     grades, errors, warnings,

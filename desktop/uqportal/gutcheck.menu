@@ -8,3 +8,4 @@ Plan=/usr/bin/gutcheck --ozone-platform=headless --cli plan %f %a --json
 Apply=/usr/bin/gutcheck --ozone-platform=headless --cli apply %t --json
 ApplyConfirm=/usr/bin/gutcheck --ozone-platform=headless --cli apply %t --confirm %c --json
 Open=/usr/bin/gutcheck
+Dots=/usr/bin/gutcheck --ozone-platform=headless --cli dots %f --json

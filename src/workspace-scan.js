@@ -29,11 +29,12 @@ async function worktreeLinks(dirs) {
 
 // deps: { known, service, policy: () => policy data, seen?: seen store, onBegin?(total), onRepo?(res, done, total, stage),
 //         remote?: { settings: () => raw settings.remote, cache: remote-cache.js, list?, fetch? } (repos not cloned here),
-//         onScanned?(root, results, deep): after each workspace scan (uq-status.js writes last-status.json) }
-function createWorkspaceScanner({ known, service, policy, seen = null, onBegin = () => {}, onRepo = () => {}, remote = null, onScanned = () => {} }) {
+//         onScanned?(root, results, deep): after each workspace scan (uq-status.js writes last-status.json),
+//         extraRoots?(root): more folders whose repos join a scan of root (workspace-roots.js) }
+function createWorkspaceScanner({ known, service, policy, seen = null, onBegin = () => {}, onRepo = () => {}, remote = null, onScanned = () => {}, extraRoots = () => [] }) {
   let running = null; // { key, promise }
   let gen = 0; // bumped by every workspace scan
-  let last = { root: null, deep: false }; // the scan `known` came from
+  let last = { root: null, deep: false, extra: [] }; // the scan `known` came from
   let lastFresh = null; // new findings from the last scan that recorded them (null: nothing compared)
   let remoteStatus = null; // what the last scan's remote stage did (null: no remote stage configured)
   let remoteListing = new Map(); // remote:owner/name -> listing, for refresh()
@@ -57,18 +58,19 @@ function createWorkspaceScanner({ known, service, policy, seen = null, onBegin =
   async function scan({ root: want, deep = false, recordSeen = false, onProgress, remote: remoteOverride } = {}) {
     const r = resolveRoot(want);
     if (r.error) return { ok: false, error: r.error };
-    const key = `${r.root}|${!!deep}|${!!recordSeen}|${remoteOverride}`;
+    const extra = (() => { try { return extraRoots(r.root) || []; } catch { return []; } })();
+    const key = `${r.root}|${extra.join('\0')}|${!!deep}|${!!recordSeen}|${remoteOverride}`;
     while (running) {
       if (running.key === key) return running.promise; // the same scan is already under way: share it
       try { await running.promise; } catch {}
     }
     const promise = (async () => {
-      const dirs = discover(r.root);
+      const dirs = [...new Set([r.root, ...extra].flatMap((d) => discover(d)))];
       worktrees = await worktreeLinks(dirs);
       gen++;
       known.clear();
       service.forgetPlans(); // plans reviewed for the previous workspace can no longer run
-      last = { root: r.root, deep: !!deep };
+      last = { root: r.root, deep: !!deep, extra };
       onBegin(dirs.length);
       const local = await scanAll(dirs, { deep: !!deep, policy, worktreeOf: worktrees }, (res, done, total) => {
         known.set(res.path, res);
@@ -97,14 +99,14 @@ function createWorkspaceScanner({ known, service, policy, seen = null, onBegin =
         results = [...local, ...st.results];
       }
       service.recordScan(r.root, results);
-      try { onScanned(r.root, results, !!deep); } catch {}
+      try { onScanned(r.root, results, !!deep, extra); } catch {}
       let fresh = null;
       // When this scan could not see the remote repos, keep their findings for the next comparison.
       const localKeys = new Set(local.map(repoKey));
       const blind = !!remote && (remoteOverride === false || !!(remoteStatus && remoteStatus.error));
       const carry = blind ? (k) => !localKeys.has(k) : null;
       if (recordSeen && seen) { const rec = seen.record(r.root, results, { deep: !!deep, carry }); fresh = rec.compared ? rec.fresh : null; lastFresh = fresh; }
-      return { ok: true, root: r.root, count: results.length, rate: github.getRate(), fresh };
+      return { ok: true, root: r.root, ...(extra.length ? { extraRoots: extra } : {}), count: results.length, rate: github.getRate(), fresh };
     })();
     running = { key, promise };
     try { return await promise; } finally { if (running && running.promise === promise) running = null; }
@@ -141,7 +143,8 @@ function createWorkspaceScanner({ known, service, policy, seen = null, onBegin =
   // directly inside the scanned one, or a new scan started meanwhile.
   async function adopt(dir, replaceKey) {
     await settled();
-    if (!last.root || path.dirname(path.resolve(dir)) !== path.resolve(last.root)) return null;
+    const parent = path.dirname(path.resolve(dir));
+    if (!last.root || ![last.root, ...(last.extra || [])].some((r) => parent === path.resolve(r))) return null;
     const g = gen;
     const res = await scanRepo(dir, { deep: last.deep, policy, worktreeOf: worktrees });
     if (g !== gen) return null;
@@ -157,7 +160,7 @@ function createWorkspaceScanner({ known, service, policy, seen = null, onBegin =
     const g = ++gen;
     known.clear();
     service.forgetPlans();
-    last = { root: null, deep: false };
+    last = { root: null, deep: false, extra: [] };
     const res = await scanRepo(dir, { deep: false, policy, worktreeOf: new Map() });
     if (g !== gen) return null;
     known.set(res.path, res);
@@ -168,6 +171,7 @@ function createWorkspaceScanner({ known, service, policy, seen = null, onBegin =
     resolveRoot, scan, settled, refresh, rescan, refreshAll, adopt, single,
     busy: () => !!running,
     root: () => last.root,
+    extraRoots: () => last.extra || [],
     deep: () => last.deep,
     generation: () => gen,
     lastFresh: () => lastFresh,

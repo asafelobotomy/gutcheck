@@ -178,7 +178,7 @@ SettingsPage {
         SettingsCard {
             title: "Workspace"
             iconName: "folder-development"
-            help: "The folder whose repos GutCheck checks. Each repo is a folder inside it."
+            help: "The folder whose repos GutCheck checks. Each repo is a folder inside it. Repos in up to ten more folders can join every scan."
 
             SettingRow {
                 settingId: "workspace"
@@ -197,6 +197,45 @@ SettingsPage {
                     text: "Use"
                     enabled: Logic.cleanFolder(folder.text) !== "" && !!page.setup && folder.text !== page.setup.workspace && !page.working
                     onClicked: page.run("workspace", [Logic.cleanFolder(folder.text)])
+                }
+            }
+            SettingRow {
+                settingId: "folders"
+                label: "More folders"
+                highlight: page.highlight
+                QQC2.TextField {
+                    id: more
+                    Layout.preferredWidth: 260
+                    placeholderText: "~/Work"
+                    enabled: page.setup !== null && !page.working
+                    onAccepted: add.clicked()
+                }
+                QQC2.Button {
+                    id: add
+                    text: "Add"
+                    enabled: Logic.cleanFolder(more.text) !== "" && !!page.setup && !page.working
+                    onClicked: {
+                        page.run("workspace-add", [Logic.cleanFolder(more.text)]);
+                        more.text = "";
+                    }
+                }
+            }
+            Repeater {
+                model: page.setup ? page.setup.extraRoots : []
+                RowLayout {
+                    required property string modelData
+                    Layout.fillWidth: true
+                    UqLabel {
+                        text: modelData
+                        color: page.muted
+                        elide: Text.ElideMiddle
+                        Layout.fillWidth: true
+                    }
+                    QQC2.Button {
+                        text: "Remove"
+                        enabled: !page.working
+                        onClicked: page.run("workspace-remove", [modelData])
+                    }
                 }
             }
         }

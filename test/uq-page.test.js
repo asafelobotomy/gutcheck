@@ -24,7 +24,8 @@ test('uQ page: the last scan in brief, with no more than five rows', async () =>
 
 test('uQ page: setup, hours and folders', async () => {
   const L = await load();
-  assert.deepEqual(L.parseSetup({ code: 0, output: { ok: true, workspace: '/w', timer: true, hours: 6 } }), { ok: true, workspace: '/w', timer: true, hours: 6, index: 2 });
+  assert.deepEqual(L.parseSetup({ code: 0, output: { ok: true, workspace: '/w', timer: true, hours: 6 } }), { ok: true, workspace: '/w', extraRoots: [], timer: true, hours: 6, index: 2 });
+  assert.deepEqual(L.parseSetup({ code: 0, output: { ok: true, extraRoots: ['/a', 'rel', 3, '/b\u0007'] } }).extraRoots, ['/a']);
   assert.equal(L.parseSetup({ code: 0, output: { ok: true, hours: 5 } }).hours, 1);
   assert.deepEqual(L.hoursLabels(), ['Every hour', 'Every 3 hours', 'Every 6 hours', 'Every 12 hours', 'Once a day', 'Every 3 days', 'Once a week']);
   assert.equal(L.cleanFolder(' ~/Code '), '~/Code');
@@ -36,10 +37,10 @@ test('uQ page: setup, hours and folders', async () => {
 
 test('uQportal menu file: fixed /usr/bin/gutcheck commands that answer JSON, headless', () => {
   const fs = require('node:fs');
-  const text = fs.readFileSync(path.join(__dirname, '..', 'uq', 'uqportal', 'gutcheck.menu'), 'utf8');
+  const text = fs.readFileSync(path.join(__dirname, '..', 'desktop', 'uqportal', 'gutcheck.menu'), 'utf8');
   const keys = Object.fromEntries(text.split('\n').filter((l) => /^[A-Za-z]+=/.test(l)).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
   assert.match(text, /^\[uQportal Menu\]$/m);
-  for (const k of ['Menu', 'Plan', 'Apply', 'ApplyConfirm']) {
+  for (const k of ['Menu', 'Plan', 'Apply', 'ApplyConfirm', 'Dots']) {
     assert.match(keys[k], /^\/usr\/bin\/gutcheck --ozone-platform=headless --cli /, k);
     assert.match(keys[k], / --json$/, k);
   }

@@ -1,0 +1,30 @@
+[Desktop Entry]
+Type=Service
+MimeType=inode/directory;
+Actions=fetch;pull;push;open;
+X-KDE-Submenu=Git
+X-KDE-Priority=TopLevel
+Icon=vcs-normal
+X-KDE-MaxNumberOfUrls=1
+# uQportal shows its own Git submenu (uq/uqportal/gutcheck.menu) with the repo's state, so it skips this one.
+X-uQportal-Hide=true
+
+[Desktop Action fetch]
+Name=Fetch
+Icon=vcs-pull
+Exec=/usr/bin/gutcheck --ozone-platform=headless --cli quick fetch %f --notify
+
+[Desktop Action pull]
+Name=Pull
+Icon=vcs-pull
+Exec=/usr/bin/gutcheck --ozone-platform=headless --cli quick pull %f --notify
+
+[Desktop Action push]
+Name=Push
+Icon=vcs-push
+Exec=/usr/bin/gutcheck --ozone-platform=headless --cli quick push %f --notify
+
+[Desktop Action open]
+Name=Open in GutCheck
+Icon=gutcheck
+Exec=/usr/bin/gutcheck

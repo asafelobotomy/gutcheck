@@ -10,6 +10,7 @@ const { run } = require('./exec');
 const { createSettingsStore } = require('./settings');
 const { expandHome } = require('./util');
 const { HOURS } = require('./schedule');
+const { changeExtraRoots } = require('./workspace-roots');
 
 const UNIT = 'gutcheck-scan';
 const UQ_CACHE_GB = 2;
@@ -68,7 +69,16 @@ function showUq({ dataDir, env = process.env, home = os.homedir() } = {}) {
   const s = createSettingsStore(path.join(dataDir, 'settings.json')).load();
   const uq = s.uq || {};
   const installed = fs.existsSync(path.join(unitDir(env, home), `${UNIT}.timer`));
-  return { ok: true, workspace: s.root || null, timer: installed && uq.timer !== false, hours: HOURS.includes(Number(uq.hours)) ? Number(uq.hours) : 1, trayIcon: s.trayIcon !== false, choices: HOURS };
+  return { ok: true, workspace: s.root || null, extraRoots: changeExtraRoots(s).extraRoots, timer: installed && uq.timer !== false, hours: HOURS.includes(Number(uq.hours)) ? Number(uq.hours) : 1, trayIcon: s.trayIcon !== false, choices: HOURS };
+}
+
+// `--add-workspace` / `--remove-workspace`: one more folder whose repos join each scan, or one less.
+function changeUqRoots({ add, remove, dataDir }) {
+  const store = createSettingsStore(path.join(dataDir, 'settings.json'));
+  const c = changeExtraRoots(store.load(), { add, remove });
+  if (!c.ok) return { ok: false, done: [], error: c.error };
+  store.update(c.patch);
+  return { ok: true, done: [c.extraRoots.length ? `Also scans: ${c.extraRoots.join(', ')}` : 'Scans only the main workspace folder.'], extraRoots: c.extraRoots };
 }
 
 // A workspace given on its own changes only the folder (a timer turned off stays off); a workspace
@@ -123,4 +133,4 @@ async function setupUq({ workspace = '~/Projects', workspaceGiven = false, hours
   return { ok: true, done, timer: en.ok };
 }
 
-module.exports = { setupUq, showUq, units, selfArgv, UNIT, UQ_CACHE_GB };
+module.exports = { setupUq, showUq, changeUqRoots, units, selfArgv, UNIT, UQ_CACHE_GB };
