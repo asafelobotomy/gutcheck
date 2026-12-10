@@ -53,12 +53,13 @@ function parseStatus(r, now) {
     return { ok: true, scanned: true, headline: headline, lines: lines, attention: att, root: UqPage.clip(s.root || "") };
 }
 
-// The setup --show answer → { ok, workspace, timer, hours, index }.
+// The setup --show answer → { ok, workspace, extraRoots, timer, hours, index }.
 function parseSetup(r) {
     if (!r || r.error || !UqPage.isObject(r.output) || r.output.ok !== true) return { ok: false, error: failure(r) || "GutCheck gave no answer." };
     var o = r.output;
     var h = HOURS.indexOf(Number(o.hours)) >= 0 ? Number(o.hours) : 1;
-    return { ok: true, workspace: typeof o.workspace === "string" ? UqPage.clip(o.workspace, 1000) : "", timer: o.timer === true, hours: h, index: HOURS.indexOf(h) };
+    var extra = (Array.isArray(o.extraRoots) ? o.extraRoots : []).map(cleanFolder).filter(function (x) { return x !== ""; }).slice(0, 10);
+    return { ok: true, workspace: typeof o.workspace === "string" ? UqPage.clip(o.workspace, 1000) : "", extraRoots: extra, timer: o.timer === true, hours: h, index: HOURS.indexOf(h) };
 }
 
 // What the person typed as a workspace folder, or "" when it can't be one.

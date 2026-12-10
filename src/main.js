@@ -21,6 +21,7 @@ const { dataDir } = require('./paths');
 const { createSecretsCtl } = require('./secrets-ctl');
 const { registerIpc: registerSecretsIpc } = require('./secrets-glue');
 const uqTheme = require('./uq-theme');
+const { extrasFor, changeExtraRoots } = require('./workspace-roots');
 
 // The CLI and MCP server find the data folder through paths.js (GUTCHECK_DATA_DIR first); the app
 // uses the same one, so all three share settings, ignores and History.
@@ -91,6 +92,21 @@ handle('dir:pick', async () => {
   return r.canceled ? null : r.filePaths[0];
 });
 
+// More workspace folders (workspace-roots.js): the folder is picked here, never sent by the renderer.
+handle('roots:get', () => changeExtraRoots(loadSettings()).extraRoots);
+handle('roots:add', async () => {
+  const r = await dialog.showOpenDialog(win, { properties: ['openDirectory'] });
+  if (r.canceled) return { ok: false, canceled: true };
+  const c = changeExtraRoots(loadSettings(), { add: r.filePaths[0] });
+  if (c.ok) updateSettings(c.patch);
+  return c;
+});
+handle('roots:remove', (_e, dir) => {
+  const c = changeExtraRoots(loadSettings(), { remove: typeof dir === 'string' ? dir : '' });
+  if (c.ok) updateSettings(c.patch);
+  return c;
+});
+
 const isDir = (p) => { try { return fs.statSync(p).isDirectory(); } catch { return false; } };
 
 // One workspace scan, shared with the CLI and MCP (workspace-scan.js). Results stream to the window if it exists.
@@ -147,7 +163,7 @@ const rescan = async (dir) => (await ws.refresh(dir)) || known.get(dir); // same
 const secretsCtl = createSecretsCtl({ dataDir: app.getPath('userData'), settings: { load: loadSettings, update: updateSettings }, audit: (e) => audit({ ...e, via: 'app' }) });
 const service = createService({ known, settings: loadSettings, audit, trash: (f) => shell.trashItem(f), clipboard, rescan, trendStore, updateSettings, secretsCtl, remoteStatus: () => ws && ws.remoteStatus() });
 const remoteCache = createRemoteCache({ root: path.join(app.getPath('userData'), 'remote-cache') });
-ws = createWorkspaceScanner({ known, service, policy: policyNow, seen: seen(), onScanned: (r, results, deep) => uqStatus.writeStatus(app.getPath('userData'), uqStatus.buildStatus(r, results, { deep })), remote: { settings: () => loadSettings().remote, cache: remoteCache }, onBegin: (total) => send('scan:begin', { total }), onRepo: (res, done, total, stage) => send('scan:repo', { res, done, total, stage }) });
+ws = createWorkspaceScanner({ known, service, policy: policyNow, seen: seen(), onScanned: (r, results, deep, extraRoots) => uqStatus.writeStatus(app.getPath('userData'), uqStatus.buildStatus(r, results, { deep, extraRoots })), remote: { settings: () => loadSettings().remote, cache: remoteCache }, extraRoots: (r) => extrasFor(r, loadSettings()), onBegin: (total) => send('scan:begin', { total }), onRepo: (res, done, total, stage) => send('scan:repo', { res, done, total, stage }) });
 
 handle('action:plan', (_e, { items } = {}) => service.planActions(items));
 // confirm: { token: the repo name the user typed } for each dangerous plan; the service checks it.

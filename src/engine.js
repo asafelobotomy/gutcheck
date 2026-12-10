@@ -23,6 +23,7 @@ const DANGER_OFF = 'This is a dangerous action. An agent can run it only when Gu
 const OFF = 'Actions are turned off: start GutCheck with --allow-actions to plan and apply changes. Everything else works read-only.';
 
 const { dataDir, agentRootRefusal } = require('./paths');
+const { extrasFor } = require('./workspace-roots');
 
 const { ACTION_CATALOG } = require('./action-catalog');
 
@@ -78,7 +79,7 @@ function createEngine(opts = {}) {
   });
 
   const remoteCache = (opts.remoteDeps && opts.remoteDeps.cache) || createRemoteCache({ root: path.join(dir, 'remote-cache') });
-  ws = createWorkspaceScanner({ known, service, policy: policy.load, seen, onScanned: (r, results, deep) => uqStatus.writeStatus(dir, uqStatus.buildStatus(r, results, { deep })), remote: { settings: () => store.load().remote, cache: remoteCache, ...(opts.remoteDeps || {}) } });
+  ws = createWorkspaceScanner({ known, service, policy: policy.load, seen, onScanned: (r, results, deep, extraRoots) => uqStatus.writeStatus(dir, uqStatus.buildStatus(r, results, { deep, extraRoots })), remote: { settings: () => store.load().remote, cache: remoteCache, ...(opts.remoteDeps || {}) }, extraRoots: (r) => extrasFor(r, store.load()) });
   const root = () => ws.root();
   const via = opts.via || 'cli';
   // Secret files: a read for everyone; backup, verify and skip for the CLI only (MCP is refused).

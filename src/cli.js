@@ -76,8 +76,8 @@ function parseValue(k, v) {
 // Everything the command line takes. A typo (--yess, "findigs") is an error before anything is scanned
 // or run, never a silent preview or a full scan followed by "unknown command".
 const COMMANDS = new Set([...UQ_COMMANDS, 'help', 'mcp', 'scan', 'new', 'findings', 'repo', 'report', 'clutter', 'quality', 'tests', 'workspace', 'local-only', 'remote', 'secrets', 'actions', 'fix', 'ignore', 'unignore', 'ignored', 'drift', 'baseline', 'history', 'agents']);
-const FLAGS = new Set(['root', 'repo', 'severity', 'category', 'confirm', 'limit', 'skip', 'json', 'deep', 'yes', 'all', 'notify', 'help', 'version', 'remote', 'no-remote', 'clear-cache', 'backup', 'verify', 'live', 'allow-actions', 'allow-danger', 'uq', 'off', 'workspace', 'hours', 'security', 'show']);
-const VALUE_FLAGS = ['root', 'repo', 'severity', 'category', 'confirm', 'limit', 'skip', 'workspace', 'hours'];
+const FLAGS = new Set(['root', 'repo', 'severity', 'category', 'confirm', 'limit', 'skip', 'json', 'deep', 'yes', 'all', 'notify', 'help', 'version', 'remote', 'no-remote', 'clear-cache', 'backup', 'verify', 'live', 'allow-actions', 'allow-danger', 'uq', 'off', 'workspace', 'hours', 'security', 'show', 'add-workspace', 'remove-workspace']);
+const VALUE_FLAGS = ['root', 'repo', 'severity', 'category', 'confirm', 'limit', 'skip', 'workspace', 'hours', 'add-workspace', 'remove-workspace'];
 function usageError(cmd, f) {
   const bad = Object.keys(f).find((k) => !FLAGS.has(k));
   if (bad != null) return `unknown option --${P(bad)}`;

@@ -139,7 +139,7 @@ test('setup --uq --show and a workspace on its own: a timer that is off stays of
   const env = { XDG_CONFIG_HOME: path.join(home, '.config') };
   assert.deepEqual(showUq({ dataDir: data, env, home }).timer, false);
   await setupUq({ dataDir: data, env, home, runner, hours: 3, hoursGiven: true });
-  assert.deepEqual(showUq({ dataDir: data, env, home }), { ok: true, workspace: path.join(home, 'Projects'), timer: true, hours: 3, trayIcon: false, choices: [1, 3, 6, 12, 24, 72, 168] });
+  assert.deepEqual(showUq({ dataDir: data, env, home }), { ok: true, workspace: path.join(home, 'Projects'), extraRoots: [], timer: true, hours: 3, trayIcon: false, choices: [1, 3, 6, 12, 24, 72, 168] });
   await setupUq({ dataDir: data, env, home, runner, off: true });
   const r = await setupUq({ dataDir: data, env, home, runner, workspace: '~/Code', workspaceGiven: true });
   assert.equal(r.timer, false);
