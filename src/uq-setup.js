@@ -12,6 +12,7 @@ const { expandHome } = require('./util');
 const { HOURS } = require('./schedule');
 
 const UNIT = 'gutcheck-scan';
+const UQ_CACHE_GB = 2;
 
 // How systemd should start this GutCheck headless: the packaged launcher, the AppImage, or node.
 // Electron needs a display unless told otherwise; timers run with none.
@@ -103,6 +104,10 @@ async function setupUq({ workspace = '~/Projects', workspaceGiven = false, hours
     if (isDir) { store.update({ root: abs }); done.push(`Workspace folder: ${abs}`); } else done.push(`No workspace folder set: ${abs} does not exist yet. Pick one in GutCheck or run gutcheck setup --uq --workspace <folder>.`);
   } else done.push(`Workspace folder kept: ${s.root}`);
   if (s.trayIcon !== false) { store.update({ trayIcon: false }); done.push('GutCheck\'s own tray icon is off: uQ\'s bar shows GutCheck.'); }
+  // uQ keeps GutCheck's copies of uncloned repos small (crumBS lists them as a dev cache); a limit
+  // the user set stays.
+  const remote = s.remote && typeof s.remote === 'object' ? s.remote : {};
+  if (remote.cacheMaxGB == null) { store.update({ remote: { ...remote, cacheMaxGB: UQ_CACHE_GB } }); done.push(`Copies of uncloned repos are limited to ${UQ_CACHE_GB} GB.`); }
   const u = units(selfArgv(env), h);
   fs.mkdirSync(dir, { recursive: true });
   let changed = false;
@@ -118,4 +123,4 @@ async function setupUq({ workspace = '~/Projects', workspaceGiven = false, hours
   return { ok: true, done, timer: en.ok };
 }
 
-module.exports = { setupUq, showUq, units, selfArgv, UNIT };
+module.exports = { setupUq, showUq, units, selfArgv, UNIT, UQ_CACHE_GB };
