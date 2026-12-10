@@ -14,6 +14,7 @@ const { recordAppVersion } = require('./app-version');
 const { createPolicyStore, driftReport, inactiveIgnores } = require('./policy');
 const sched = require('./schedule');
 const { createWorkspaceScanner } = require('./workspace-scan');
+const uqStatus = require('./uq-status');
 const { createRemoteCache } = require('./remote-cache');
 const { normalizeRemoteSettings, validOwner } = require('./remote-settings');
 const { dataDir } = require('./paths');
@@ -146,7 +147,7 @@ const rescan = async (dir) => (await ws.refresh(dir)) || known.get(dir); // same
 const secretsCtl = createSecretsCtl({ dataDir: app.getPath('userData'), settings: { load: loadSettings, update: updateSettings }, audit: (e) => audit({ ...e, via: 'app' }) });
 const service = createService({ known, settings: loadSettings, audit, trash: (f) => shell.trashItem(f), clipboard, rescan, trendStore, updateSettings, secretsCtl, remoteStatus: () => ws && ws.remoteStatus() });
 const remoteCache = createRemoteCache({ root: path.join(app.getPath('userData'), 'remote-cache') });
-ws = createWorkspaceScanner({ known, service, policy: policyNow, seen: seen(), remote: { settings: () => loadSettings().remote, cache: remoteCache }, onBegin: (total) => send('scan:begin', { total }), onRepo: (res, done, total, stage) => send('scan:repo', { res, done, total, stage }) });
+ws = createWorkspaceScanner({ known, service, policy: policyNow, seen: seen(), onScanned: (r, results, deep) => uqStatus.writeStatus(app.getPath('userData'), uqStatus.buildStatus(r, results, { deep })), remote: { settings: () => loadSettings().remote, cache: remoteCache }, onBegin: (total) => send('scan:begin', { total }), onRepo: (res, done, total, stage) => send('scan:repo', { res, done, total, stage }) });
 
 handle('action:plan', (_e, { items } = {}) => service.planActions(items));
 // confirm: { token: the repo name the user typed } for each dangerous plan; the service checks it.
@@ -280,7 +281,8 @@ if (trayCtl.singleInstance()) {
     try { if (app.isPackaged && isAutostart(app, { dir: autostartDir() })) setAutostart(app, true, { dir: autostartDir() }); } catch {}
     // Lets the MCP copy agents run tell that it is older than this app (app-version.js).
     if (app.isPackaged) recordAppVersion(app.getPath('userData'), app.getVersion());
-    trayCtl.create();
+    // On uQ the bar's own GutCheck icon replaces the tray icon (gutcheck setup --uq turns it off).
+    if (loadSettings().trayIcon !== false) trayCtl.create();
     createWindow();
     uqWatcher = uqTheme.watchTheme(UQ_DIR, () => send(uqTheme.CHANGED));
     setInterval(() => { scheduledScan().catch(() => {}); }, sched.CHECK_EVERY_MS).unref();

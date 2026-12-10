@@ -21,7 +21,14 @@ test('dependency overrides never force a package onto a major version it does no
   const { packages } = JSON.parse(read('package-lock.json'));
   // Deliberate: every minimatch 9.x and 10.x is in the advisory range (see package.json overrides).
   // 9/10 -> 11 keeps the same named exports, and the CI AppImage build proves app-builder-lib works.
-  const ALLOWED = new Set(['node_modules/@electron/universal>minimatch', 'node_modules/app-builder-lib>minimatch']);
+  // tar 8 and glob 15 (2026-12-10): every tar 7 and glob <=14.0.5 is in an advisory range. tar 8 keeps the
+  // same named exports (x, c, extract), and the AppImage build extracts its tools with it. glob is only
+  // reached by asar.createPackage and temp's rimraf, which the macOS and Windows builds use; GutCheck builds Linux only.
+  const ALLOWED = new Set([
+    'node_modules/@electron/universal>minimatch', 'node_modules/app-builder-lib>minimatch',
+    'node_modules/app-builder-lib>tar', 'node_modules/node-gyp>tar',
+    'node_modules/@electron/asar>glob', 'node_modules/rimraf>glob',
+  ]);
   const resolve = (from, name) => {
     for (let dir = from; ; dir = dir.slice(0, dir.lastIndexOf('/node_modules/')) || '') {
       const hit = packages[(dir ? dir + '/' : '') + 'node_modules/' + name];

@@ -46,4 +46,8 @@ package() {
   install -Dm644 squashfs-root/usr/share/icons/hicolor/512x512/apps/gutcheck.png \
     "$pkgdir/usr/share/icons/hicolor/512x512/apps/gutcheck.png"
   install -Dm644 "LICENSE-$pkgver" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  # uQ's bar icon (read only on uQ; harmless elsewhere). Shipped beside the app since 0.30.0.
+  if [[ -d squashfs-root/resources/uq/widgets/gutcheck ]]; then
+    install -Dm644 -t "$pkgdir/usr/share/uq/shell/widgets/gutcheck" squashfs-root/resources/uq/widgets/gutcheck/*
+  fi
 }

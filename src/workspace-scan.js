@@ -28,8 +28,9 @@ async function worktreeLinks(dirs) {
 }
 
 // deps: { known, service, policy: () => policy data, seen?: seen store, onBegin?(total), onRepo?(res, done, total, stage),
-//         remote?: { settings: () => raw settings.remote, cache: remote-cache.js, list?, fetch? } (repos not cloned here) }
-function createWorkspaceScanner({ known, service, policy, seen = null, onBegin = () => {}, onRepo = () => {}, remote = null }) {
+//         remote?: { settings: () => raw settings.remote, cache: remote-cache.js, list?, fetch? } (repos not cloned here),
+//         onScanned?(root, results, deep): after each workspace scan (uq-status.js writes last-status.json) }
+function createWorkspaceScanner({ known, service, policy, seen = null, onBegin = () => {}, onRepo = () => {}, remote = null, onScanned = () => {} }) {
   let running = null; // { key, promise }
   let gen = 0; // bumped by every workspace scan
   let last = { root: null, deep: false }; // the scan `known` came from
@@ -96,6 +97,7 @@ function createWorkspaceScanner({ known, service, policy, seen = null, onBegin =
         results = [...local, ...st.results];
       }
       service.recordScan(r.root, results);
+      try { onScanned(r.root, results, !!deep); } catch {}
       let fresh = null;
       // When this scan could not see the remote repos, keep their findings for the next comparison.
       const localKeys = new Set(local.map(repoKey));
@@ -148,8 +150,22 @@ function createWorkspaceScanner({ known, service, policy, seen = null, onBegin =
     return res;
   }
 
+  // One repo on its own, outside any workspace scan (a file manager's Git menu): it becomes the only
+  // repo actions may touch, and plans reviewed for the previous workspace are forgotten.
+  async function single(dir) {
+    await settled();
+    const g = ++gen;
+    known.clear();
+    service.forgetPlans();
+    last = { root: null, deep: false };
+    const res = await scanRepo(dir, { deep: false, policy, worktreeOf: new Map() });
+    if (g !== gen) return null;
+    known.set(res.path, res);
+    return res;
+  }
+
   return {
-    resolveRoot, scan, settled, refresh, rescan, refreshAll, adopt,
+    resolveRoot, scan, settled, refresh, rescan, refreshAll, adopt, single,
     busy: () => !!running,
     root: () => last.root,
     deep: () => last.deep,
