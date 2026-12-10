@@ -1,0 +1,10 @@
+# GutCheck's Git submenu in uQportal's right-click menu (uQportal 0.19.0+, its README's "Menu
+# providers"). Installed to /usr/share/uqportal/menus/ by gutcheck-bin; each command answers JSON.
+[uQportal Menu]
+Name=Git
+Icon=vcs-normal
+Menu=/usr/bin/gutcheck --ozone-platform=headless --cli menu %f --json
+Plan=/usr/bin/gutcheck --ozone-platform=headless --cli plan %f %a --json
+Apply=/usr/bin/gutcheck --ozone-platform=headless --cli apply %t --json
+ApplyConfirm=/usr/bin/gutcheck --ozone-platform=headless --cli apply %t --confirm %c --json
+Open=/usr/bin/gutcheck

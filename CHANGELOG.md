@@ -4,6 +4,17 @@ All notable changes to GutCheck. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-12-10
+
+### Added
+
+- **A Git submenu in uQportal** (0.19.0+): `gutcheck-bin` installs `/usr/share/uqportal/menus/gutcheck.menu`, so a repo's right-click menu (or empty space in any folder) has Fetch, Pull, Push, Commit all…, branches, merges, ready pull requests, Clone here… and Open in GutCheck. Fetch, pull and push run at once; everything else is previewed first through `gutcheck plan`/`apply`.
+
+### Changed
+
+- The scheduled scan runs in uQ's `background.slice` with idle CPU weight and a 1 GB soft memory cap, like uQ's other background jobs. Run `gutcheck --cli setup --uq` once to update an existing timer.
+- `gutcheck menu` labels a branch to switch to as "Switch to <branch>".
+
 ## [0.31.0] - 2026-12-10
 
 ### Added
@@ -475,7 +486,8 @@ All notable changes to GutCheck. The format follows [Keep a Changelog](https://k
 
 - First release: health checks for every git repo in a folder.
 
-[Unreleased]: https://github.com/asafelobotomy/gutcheck/compare/v0.31.0...HEAD
+[Unreleased]: https://github.com/asafelobotomy/gutcheck/compare/v0.32.0...HEAD
+[0.32.0]: https://github.com/asafelobotomy/gutcheck/compare/v0.31.0...v0.32.0
 [0.31.0]: https://github.com/asafelobotomy/gutcheck/compare/v0.30.0...v0.31.0
 [0.30.0]: https://github.com/asafelobotomy/gutcheck/compare/v0.29.0...v0.30.0
 [0.29.0]: https://github.com/asafelobotomy/gutcheck/compare/v0.28.1...v0.29.0

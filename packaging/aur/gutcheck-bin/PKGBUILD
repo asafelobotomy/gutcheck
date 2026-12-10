@@ -50,6 +50,10 @@ package() {
   if [[ -d squashfs-root/resources/uq/widgets/gutcheck ]]; then
     install -Dm644 -t "$pkgdir/usr/share/uq/shell/widgets/gutcheck" squashfs-root/resources/uq/widgets/gutcheck/*
   fi
+  # uQportal's Git submenu (a menu provider), since 0.32.0.
+  if [[ -f squashfs-root/resources/uq/uqportal/gutcheck.menu ]]; then
+    install -Dm644 squashfs-root/resources/uq/uqportal/gutcheck.menu "$pkgdir/usr/share/uqportal/menus/gutcheck.menu"
+  fi
   # uQ Settings' GutCheck page (Apps > GutCheck), since 0.31.0.
   if [[ -d squashfs-root/resources/uq/pages/gutcheck ]]; then
     install -Dm644 -t "$pkgdir/usr/share/uq/settings/pages/gutcheck" squashfs-root/resources/uq/pages/gutcheck/*
