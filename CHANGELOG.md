@@ -4,6 +4,17 @@ All notable changes to GutCheck. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+## [0.33.0] - 2026-12-10
+
+### Added
+
+- **oysterAV checks a fresh clone.** After Clone here… or Fork and clone here… (uQportal, `gutcheck apply`), GutCheck runs oysterAV's quick scan of the new folder when `oyst-cli` is installed and says what it found: `scan` and `note` in the apply answer when it is clean, `warnings` when oysterAV found a threat, was busy or could not finish. GutCheck never quarantines or deletes anything itself.
+- **No new copies of uncloned repos while the disk is nearly full.** Under 10% free on the disk that holds GutCheck's remote cache, a repo without a copy is checked from GitHub only ("Disk nearly full, so no copy was made"); copies already there are still refreshed.
+
+### Changed
+
+- **`gutcheck setup --uq` limits the remote cache to 2 GB** (unless you already set a limit). crumBS 0.9.4 lists the cache as a developer cache.
+
 ## [0.32.0] - 2026-12-10
 
 ### Added
@@ -486,7 +497,8 @@ All notable changes to GutCheck. The format follows [Keep a Changelog](https://k
 
 - First release: health checks for every git repo in a folder.
 
-[Unreleased]: https://github.com/asafelobotomy/gutcheck/compare/v0.32.0...HEAD
+[Unreleased]: https://github.com/asafelobotomy/gutcheck/compare/v0.33.0...HEAD
+[0.33.0]: https://github.com/asafelobotomy/gutcheck/compare/v0.32.0...v0.33.0
 [0.32.0]: https://github.com/asafelobotomy/gutcheck/compare/v0.31.0...v0.32.0
 [0.31.0]: https://github.com/asafelobotomy/gutcheck/compare/v0.30.0...v0.31.0
 [0.30.0]: https://github.com/asafelobotomy/gutcheck/compare/v0.29.0...v0.30.0

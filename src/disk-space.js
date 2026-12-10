@@ -47,6 +47,14 @@ function freeBytes(dir) {
   } catch { return null; }
 }
 
+// Share of the disk holding dir that is free for an ordinary user (0..1), or null.
+function freeShare(dir) {
+  try {
+    const s = fs.statfsSync(dir);
+    return Number(s.blocks) > 0 ? Number(s.bavail) / Number(s.blocks) : null;
+  } catch { return null; }
+}
+
 // Free space after a clean-up, once the filesystem has written out the deletes: btrfs only returns
 // freed space when its transaction commits, which `sync -f` forces for that one filesystem.
 async function freeBytesSettled(dir) {
@@ -56,4 +64,4 @@ async function freeBytesSettled(dir) {
 
 const COMPRESSED_NOTE = 'sizes are before compression, so deleting frees less than they add up to';
 
-module.exports = { compressionOf, freeBytes, freeBytesSettled, COMPRESSED_NOTE };
+module.exports = { compressionOf, freeBytes, freeShare, freeBytesSettled, COMPRESSED_NOTE };

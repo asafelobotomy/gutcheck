@@ -11,6 +11,7 @@ const { createGitHubGet } = require('./github-get');
 const { appendAudit } = require('./audit');
 const { createSettingsStore } = require('./settings');
 const { validRef } = require('./remote-settings');
+const { scanClone } = require('./uq-oyster');
 
 const TTL_MS = 5 * 60 * 1000;
 const SAFE_TYPES = new Set(['fetch', 'pull', 'push']); // may skip the confirm sheet, if the user chose that
@@ -89,7 +90,7 @@ async function plan(engine, folder, action) {
   return { ...shown, token, safe: p.risk === 'safe' && SAFE_TYPES.has(action.type) };
 }
 
-async function apply(engine, token, { confirm } = {}) {
+async function apply(engine, token, { confirm, scan = scanClone } = {}) {
   const v = verify(engine.dataDir, token);
   if (v.error) return { ok: false, error: v.error };
   const { folder, action } = v.payload;
@@ -99,7 +100,15 @@ async function apply(engine, token, { confirm } = {}) {
   if (p.confirmName && confirm !== p.confirmName) return { ok: false, confirmName: p.confirmName, error: `This is dangerous: type ${p.confirmName} to run it.` };
   if (p.gg) {
     const [r] = await p.gg.apply([p.inner]);
-    return { ok: !!(r && r.ok), title: p.title, dir: r && r.dir, error: (r && r.error) || (r && r.ok ? undefined : 'A step failed, so the rest did not run.'), steps: ((r && r.results) || []).map((x) => ({ cmd: x.text, ok: x.ok, output: x.out })) };
+    const out = { ok: !!(r && r.ok), title: p.title, dir: r && r.dir, error: (r && r.error) || (r && r.ok ? undefined : 'A step failed, so the rest did not run.'), steps: ((r && r.results) || []).map((x) => ({ cmd: x.text, ok: x.ok, output: x.out })) };
+    // A fresh clone is someone else's code: oysterAV (when installed) checks it before it is opened.
+    if (out.ok && out.dir) {
+      const sc = await scan(out.dir);
+      if (sc.ran || sc.note) out.scan = sc;
+      if (sc.note && sc.clean === true) out.note = sc.note;
+      else if (sc.note) out.warnings = [sc.note];
+    }
+    return out;
   }
   const r = await engine.apply({ tokens: [p.inner], confirm: p.confirmName ? { [p.inner]: confirm } : {} });
   const x = r.results[0] || {};
