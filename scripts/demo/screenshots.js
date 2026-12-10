@@ -33,6 +33,7 @@ async function main() {
   const H = {
     'settings:get': () => ({ root: '~/Projects', deep: false, readOnly: false }),
     'app:version': () => version,
+    'roots:get': () => ['/home/you/Work', '/home/you/Clients'],
     'auth:status': () => ({ ok: true }),
     'rate:get': () => ({ core: { remaining: 4870 }, graphql: { remaining: 4952 } }),
     'scan:start': async () => {
