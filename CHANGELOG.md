@@ -18,7 +18,7 @@ All notable changes to GutCheck. The format follows [Keep a Changelog](https://k
 
 ### Security
 
-- Build tools: `glob` 15 and `tar` 8 forced for electron-builder's packages, clearing new npm audit advisories (none of them reach the app at run time).
+- Build tools: `glob` 15 and `tar` 8 forced for electron-builder's packages, clearing new npm audit advisories (none of them reach the app at run time; the glob packages that need the old API are only used for macOS and Windows builds).
 
 ## [0.29.0] - 2026-11-25
 
