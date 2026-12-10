@@ -17,7 +17,7 @@ const HELP_LINES = `  status                        the last scan in brief (no s
                                 ({"type":"clone","repo":"owner/name"}); prints a token for apply
   apply <token>                 run that preview, only if its commands are still the same (5 minutes);
                                 --confirm <repo name> for dangerous ones
-  setup --uq [--workspace <folder>] [--hours N] [--off]
+  setup --uq [--workspace <folder>] [--hours N] [--off] [--show]
                                 GutCheck on the uQ desktop: workspace folder, tray icon off (uQ's bar
                                 shows it), a systemd user timer for scheduled scans`;
 
@@ -58,9 +58,11 @@ async function runUq(cmd, rest, f, { out, err, rawOut, env, engineOpts = {} }) {
   }
 
   if (cmd === 'setup') {
-    if (!f.uq) return fail('usage: gutcheck setup --uq [--workspace <folder>] [--hours N] [--off]');
-    const r = await require('./uq-setup').setupUq({ workspace: f.workspace || '~/Projects', hours: f.hours || 1, off: !!f.off, dataDir: dir, env });
-    if (f.json) json(r); else r.done.forEach((l) => out(l));
+    if (!f.uq) return fail('usage: gutcheck setup --uq [--workspace <folder>] [--hours N] [--off] [--show]');
+    const U = require('./uq-setup');
+    if (f.show) { const v = U.showUq({ dataDir: dir, env }); if (f.json) json(v); else out(`Workspace: ${v.workspace || '(none)'}; scans ${v.timer ? `every ${v.hours} h` : 'off'}`); return 0; }
+    const r = await U.setupUq({ workspace: f.workspace || '~/Projects', workspaceGiven: !!f.workspace, hours: f.hours || 1, hoursGiven: !!f.hours, off: !!f.off, dataDir: dir, env });
+    if (f.json) json(r); else { r.done.forEach((l) => out(l)); if (r.error) err(`gutcheck: ${r.error}`); }
     return r.ok ? 0 : 1;
   }
 

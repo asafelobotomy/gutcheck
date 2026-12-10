@@ -58,7 +58,17 @@ function units(argv, hours) {
 const unitDir = (env, home) => path.join(env.XDG_CONFIG_HOME || path.join(home, '.config'), 'systemd', 'user');
 
 // opts: { workspace, hours, off, dataDir, env, home, runner }. Returns { ok, done: [lines], error? }.
-async function setupUq({ workspace = '~/Projects', hours = 1, off = false, dataDir, env = process.env, home = os.homedir(), runner = run } = {}) {
+// What uQ Settings shows: the workspace folder and whether the timer is set up.
+function showUq({ dataDir, env = process.env, home = os.homedir() } = {}) {
+  const s = createSettingsStore(path.join(dataDir, 'settings.json')).load();
+  const uq = s.uq || {};
+  const installed = fs.existsSync(path.join(unitDir(env, home), `${UNIT}.timer`));
+  return { ok: true, workspace: s.root || null, timer: installed && uq.timer !== false, hours: HOURS.includes(Number(uq.hours)) ? Number(uq.hours) : 1, trayIcon: s.trayIcon !== false, choices: HOURS };
+}
+
+// A workspace given on its own changes only the folder (a timer turned off stays off); a workspace
+// given with no folder set yet, or by `--workspace`, must exist.
+async function setupUq({ workspace = '~/Projects', workspaceGiven = false, hours = 1, hoursGiven = false, off = false, dataDir, env = process.env, home = os.homedir(), runner = run } = {}) {
   const done = [];
   const store = createSettingsStore(path.join(dataDir, 'settings.json'));
   const dir = unitDir(env, home);
@@ -74,7 +84,15 @@ async function setupUq({ workspace = '~/Projects', hours = 1, off = false, dataD
   }
   const h = HOURS.includes(Number(hours)) ? Number(hours) : 1;
   const s = store.load();
-  if (!s.root) {
+  if (workspaceGiven) {
+    const abs = expandHome(String(workspace || ''), home);
+    let isDir = false;
+    try { isDir = fs.statSync(abs).isDirectory(); } catch {}
+    if (!isDir) return { ok: false, done, error: `${abs} is not a folder.` };
+    store.update({ root: abs });
+    done.push(`Workspace folder: ${abs}`);
+    if (!hoursGiven && (s.uq || {}).timer === false) return { ok: true, done, timer: false };
+  } else if (!s.root) {
     const abs = expandHome(String(workspace || ''), home);
     let isDir = false;
     try { isDir = fs.statSync(abs).isDirectory(); } catch {}
@@ -96,4 +114,4 @@ async function setupUq({ workspace = '~/Projects', hours = 1, off = false, dataD
   return { ok: true, done, timer: en.ok };
 }
 
-module.exports = { setupUq, units, selfArgv, UNIT };
+module.exports = { setupUq, showUq, units, selfArgv, UNIT };
