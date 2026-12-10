@@ -7,6 +7,7 @@ const { createEngine } = require('./engine');
 const { printable: P, termSafe, jsonSafe } = require('./util');
 const { summarizeLocalOnly } = require('./local-only');
 const { version } = require('../package.json');
+const { runUq, UQ_COMMANDS, HELP_LINES: UQ_HELP } = require('./cli-uq');
 
 const HELP = `GutCheck ${version}: health checks for every git repo in a folder.
 
@@ -56,6 +57,7 @@ Usage: gutcheck <command> [options]
   mcp [--allow-actions [--allow-danger]]
                                 run as an MCP server on stdio (read-only unless --allow-actions;
                                 dangerous fixes also need --allow-danger)
+${UQ_HELP}
 
 Options: --root <folder>  --deep  --json  --yes  --confirm <name>  --help  --version
 --yes plans and runs in one go, without stopping at the preview: leave it off to read the commands first.
@@ -73,9 +75,9 @@ function parseValue(k, v) {
 
 // Everything the command line takes. A typo (--yess, "findigs") is an error before anything is scanned
 // or run, never a silent preview or a full scan followed by "unknown command".
-const COMMANDS = new Set(['help', 'mcp', 'scan', 'new', 'findings', 'repo', 'report', 'clutter', 'quality', 'tests', 'workspace', 'local-only', 'remote', 'secrets', 'actions', 'fix', 'ignore', 'unignore', 'ignored', 'drift', 'baseline', 'history', 'agents']);
-const FLAGS = new Set(['root', 'repo', 'severity', 'category', 'confirm', 'limit', 'skip', 'json', 'deep', 'yes', 'all', 'notify', 'help', 'version', 'remote', 'no-remote', 'clear-cache', 'backup', 'verify', 'live', 'allow-actions', 'allow-danger']);
-const VALUE_FLAGS = ['root', 'repo', 'severity', 'category', 'confirm', 'limit', 'skip'];
+const COMMANDS = new Set([...UQ_COMMANDS, 'help', 'mcp', 'scan', 'new', 'findings', 'repo', 'report', 'clutter', 'quality', 'tests', 'workspace', 'local-only', 'remote', 'secrets', 'actions', 'fix', 'ignore', 'unignore', 'ignored', 'drift', 'baseline', 'history', 'agents']);
+const FLAGS = new Set(['root', 'repo', 'severity', 'category', 'confirm', 'limit', 'skip', 'json', 'deep', 'yes', 'all', 'notify', 'help', 'version', 'remote', 'no-remote', 'clear-cache', 'backup', 'verify', 'live', 'allow-actions', 'allow-danger', 'uq', 'off', 'workspace', 'hours', 'security']);
+const VALUE_FLAGS = ['root', 'repo', 'severity', 'category', 'confirm', 'limit', 'skip', 'workspace', 'hours'];
 function usageError(cmd, f) {
   const bad = Object.keys(f).find((k) => !FLAGS.has(k));
   if (bad != null) return `unknown option --${P(bad)}`;
@@ -88,7 +90,7 @@ function usageError(cmd, f) {
 
 function parseArgs(argv) {
   const o = { _: [], flags: {} };
-  const takesValue = new Set(['root', 'repo', 'severity', 'category', 'confirm', 'limit', 'skip']);
+  const takesValue = new Set(VALUE_FLAGS);
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a.startsWith('--')) {
@@ -217,6 +219,7 @@ async function main(argv, { out: rawOut = (s) => process.stdout.write(s + '\n'),
   if (bad) { err(`gutcheck: ${bad}. Try gutcheck --help.`); return 1; }
   if (f.version) { out(version); return 0; }
   if (!cmd || f.help || cmd === 'help') { out(HELP); return cmd || f.help ? 0 : 1; }
+  if (UQ_COMMANDS.has(cmd)) return runUq(cmd, rest, f, { out, err, rawOut, env, engineOpts });
   if (cmd === 'mcp') { await require('./mcp').start({ allowActions: !!f['allow-actions'], allowDanger: !!f['allow-danger'] }); return 0; }
 
   // fix is explicit, so the CLI may plan; it still runs nothing without --yes.
