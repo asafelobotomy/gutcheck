@@ -11,7 +11,7 @@ const { main } = require('../src/cli');
 const { buildStatus, readStatus } = require('../src/uq-status');
 const { parseStatus, repoEntries } = require('../src/uq-menu');
 const P = require('../src/uq-plan');
-const { units, setupUq } = require('../src/uq-setup');
+const { units, setupUq, showUq } = require('../src/uq-setup');
 
 const tmp = (p) => fs.mkdtempSync(path.join(os.tmpdir(), p));
 const sh = (dir, ...a) => execFileSync('git', a, { cwd: dir, encoding: 'utf8' });
@@ -128,4 +128,25 @@ test('setup --uq: workspace, tray icon off and a user timer; --off removes it', 
   await setupUq({ dataDir: data, env, home, runner, off: true });
   assert.ok(!fs.existsSync(path.join(home, '.config/systemd/user/gutcheck-scan.timer')));
   assert.match(units(['/usr/bin/gutcheck', '--ozone-platform=headless', '--cli'], 1).service, /ExecStart=\/usr\/bin\/gutcheck --ozone-platform=headless --cli new --notify/);
+});
+
+test('setup --uq --show and a workspace on its own: a timer that is off stays off', async () => {
+  const home = tmp('gutcheck-uqhome-');
+  fs.mkdirSync(path.join(home, 'Projects'));
+  fs.mkdirSync(path.join(home, 'Code'));
+  const data = tmp('gutcheck-uqdata-');
+  const runner = async () => ({ ok: true, stdout: '', stderr: '' });
+  const env = { XDG_CONFIG_HOME: path.join(home, '.config') };
+  assert.deepEqual(showUq({ dataDir: data, env, home }).timer, false);
+  await setupUq({ dataDir: data, env, home, runner, hours: 3, hoursGiven: true });
+  assert.deepEqual(showUq({ dataDir: data, env, home }), { ok: true, workspace: path.join(home, 'Projects'), timer: true, hours: 3, trayIcon: false, choices: [1, 3, 6, 12, 24, 72, 168] });
+  await setupUq({ dataDir: data, env, home, runner, off: true });
+  const r = await setupUq({ dataDir: data, env, home, runner, workspace: '~/Code', workspaceGiven: true });
+  assert.equal(r.timer, false);
+  const v = showUq({ dataDir: data, env, home });
+  assert.equal(v.workspace, path.join(home, 'Code'));
+  assert.equal(v.timer, false);
+  const bad = await setupUq({ dataDir: data, env, home, runner, workspace: '~/Nope', workspaceGiven: true });
+  assert.equal(bad.ok, false);
+  assert.match(bad.error, /not a folder/);
 });

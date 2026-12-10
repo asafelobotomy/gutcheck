@@ -4,6 +4,13 @@ All notable changes to GutCheck. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-10
+
+### Added
+
+- **A GutCheck page in uQ Settings** (Apps › GutCheck, installed by `gutcheck-bin` to `/usr/share/uq/settings/pages/gutcheck/`): the last scan in brief with Scan now and Open GutCheck, scheduled scans on or off and how often, and the workspace folder. Every read and change is a `gutcheck --cli` command; nothing reaches the network.
+- `gutcheck setup --uq --show` prints the workspace folder and the timer (`--json` for programs). `--workspace <folder>` now always sets the folder (it must exist), and given on its own leaves a timer you turned off alone.
+
 ## [0.30.0] - 2026-12-10
 
 ### Added
@@ -468,7 +475,8 @@ All notable changes to GutCheck. The format follows [Keep a Changelog](https://k
 
 - First release: health checks for every git repo in a folder.
 
-[Unreleased]: https://github.com/asafelobotomy/gutcheck/compare/v0.30.0...HEAD
+[Unreleased]: https://github.com/asafelobotomy/gutcheck/compare/v0.31.0...HEAD
+[0.31.0]: https://github.com/asafelobotomy/gutcheck/compare/v0.30.0...v0.31.0
 [0.30.0]: https://github.com/asafelobotomy/gutcheck/compare/v0.29.0...v0.30.0
 [0.29.0]: https://github.com/asafelobotomy/gutcheck/compare/v0.28.1...v0.29.0
 [0.28.1]: https://github.com/asafelobotomy/gutcheck/compare/v0.28.0...v0.28.1
