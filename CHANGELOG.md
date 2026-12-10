@@ -16,6 +16,10 @@ All notable changes to GutCheck. The format follows [Keep a Changelog](https://k
   - `gutcheck setup --uq [--workspace <folder>] [--hours N] [--off]`: sets the workspace folder when none is set (default `~/Projects`), turns GutCheck's own tray icon off (uQ's bar shows it) and schedules `gutcheck new --notify` with a systemd user timer (hourly by default, at idle priority), so the window does not have to stay open. Bindle's Developer profile runs it.
 - A `trayIcon` setting: `false` leaves the tray icon out.
 
+### Security
+
+- Build tools: `glob` 15 and `tar` 8 forced for electron-builder's packages, clearing new npm audit advisories (none of them reach the app at run time).
+
 ## [0.29.0] - 2026-11-25
 
 ### Added
