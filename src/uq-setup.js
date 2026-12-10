@@ -34,6 +34,10 @@ function units(argv, hours) {
     '[Service]',
     'Type=oneshot',
     `ExecStart=${[...argv, 'new', '--notify'].map(quote).join(' ')}`,
+    // uQ's rule for periodic background jobs (with scdr and oysterAV): their own slice, idle CPU and IO.
+    'Slice=background.slice',
+    'CPUWeight=idle',
+    'MemoryHigh=1G',
     'Nice=19',
     'IOSchedulingClass=idle',
     '',

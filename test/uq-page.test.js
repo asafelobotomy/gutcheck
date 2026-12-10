@@ -33,3 +33,16 @@ test('uQ page: setup, hours and folders', async () => {
   assert.equal(L.failure({ code: 1, error: 'exit 1', output: { ok: false, error: 'nope' } }), 'nope');
   assert.equal(L.failure({ cancelled: true, error: 'Cancelled' }), '');
 });
+
+test('uQportal menu file: fixed /usr/bin/gutcheck commands that answer JSON, headless', () => {
+  const fs = require('node:fs');
+  const text = fs.readFileSync(path.join(__dirname, '..', 'uq', 'uqportal', 'gutcheck.menu'), 'utf8');
+  const keys = Object.fromEntries(text.split('\n').filter((l) => /^[A-Za-z]+=/.test(l)).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
+  assert.match(text, /^\[uQportal Menu\]$/m);
+  for (const k of ['Menu', 'Plan', 'Apply', 'ApplyConfirm']) {
+    assert.match(keys[k], /^\/usr\/bin\/gutcheck --ozone-platform=headless --cli /, k);
+    assert.match(keys[k], / --json$/, k);
+  }
+  assert.match(keys.Plan, / plan %f %a /);
+  assert.match(keys.ApplyConfirm, / apply %t --confirm %c /);
+});

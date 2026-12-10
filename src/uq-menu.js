@@ -42,7 +42,7 @@ function repoEntries(st, branches, row) {
   if (st.branch) add('push', st.ahead ? `Push (${st.ahead})` : st.upstream ? 'Push' : 'Push to GitHub', { type: 'push' }, { safe: true, enabled: st.ahead > 0 || !st.upstream });
   if (st.changed && !st.conflicted) add('commit-all', 'Commit all…', { type: 'commit-all' }, { needs: [{ name: 'message', label: 'Commit message' }] });
   const others = branches.filter((b) => b !== st.branch).slice(0, MAX_BRANCHES);
-  for (const b of others) add(`checkout:${b}`, b, { type: 'checkout', branch: b }, { group: 'Switch branch' });
+  for (const b of others) add(`checkout:${b}`, `Switch to ${b}`, { type: 'checkout', branch: b }, { group: 'Switch branch' });
   add('create-branch', 'New branch…', { type: 'create-branch' }, { needs: [{ name: 'name', label: 'Branch name' }] });
   if (st.branch) for (const b of others) add(`merge:${b}`, `Merge ${b} into ${st.branch}`, { type: 'merge-branch', branch: b, mode: 'ff-only' }, { group: 'Merge' });
   const prs = (row && row.prs) || [];
