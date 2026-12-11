@@ -4,6 +4,12 @@ All notable changes to GutCheck. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Added
+
+- **Workflow, Dependabot and changelog fixes as draft pull requests.** Three new actions edit a repo's files on a new branch made from origin's default branch, push it and open a draft PR; your checkout and current branch are never touched, and the preview shows the exact diff. `workflow-harden` (parts `timeouts`, `concurrency`, `persist-credentials`) adds `timeout-minutes` sized from the job's recent successful runs, a pull-request-only `concurrency` group named after the workflow, and `persist-credentials: false` on checkouts in jobs that never push. `dependabot-groups` adds a minor-and-patch group and a 7-day cooldown to each `.github/dependabot.yml` entry missing them. `changelog-from-tags` drafts a Keep a Changelog `CHANGELOG.md` from the version tags. Edits insert lines only and keep comments and formatting; a file GutCheck cannot read with confidence is left alone. They are the fixes for `actions-no-timeout`, `actions-no-concurrency`, `wf-persist-credentials`, `dependabot-ungrouped` and `no-changelog`, in the app, `gutcheck fix`, the MCP server's `gutcheck_plan`, Fix all (one PR per kind) and the report.
+- `dependabot-no-cooldown` (info): a Dependabot entry without a `cooldown`.
+- `gutcheck fix` and `gutcheck_plan` show a plan's file previews and diffs, not only its commands.
+
 ## [0.35.1] - 2026-12-11
 
 - **Settings page looks like uQ's own.** Every setting row has an icon, and "Open GutCheck" moves from the Last scan card's buttons into the page header. The page test stubs are the uq-pagetest 1.1.0 ones, whose SettingRow takes iconName.
