@@ -6,6 +6,10 @@ All notable changes to GutCheck. The format follows [Keep a Changelog](https://k
 
 ### Added
 
+- `gutcheck fix --all <finding|action> [key=value...]`: the same fix in every repo that has that finding (an action: every repo), in one preview. Repos where it cannot apply stay in the list as skipped, with the reason (no admin permission, code scanning on a private repo without Advanced Security, already on, no GitHub remote); dangerous fixes and fixes that run a repo's own code are never planned in bulk. `--yes` runs it repo by repo with a result for each, and one failure does not stop the rest. Agents get the same with `gutcheck_plan` `{ all: true, finding }` (still read-only unless `--allow-actions`), and the Workspace overview has **Fix in all N repos…** on a finding group, reviewed in the usual dialog.
+- Bulk runs are paced by the GitHub API rate limit: before each repo that calls the API, GutCheck checks the core calls left, waits for a reset under 15 minutes away, or stops with a message saying when to run the rest. `gutcheck status` shows the core calls left at the last scan and the reset time.
+- `gutcheck report <repo> --cached` builds the report from the last scan without scanning again (each workspace scan now stores it in the data folder, readable by you only). `--agent` starts the report with a short brief for a coding agent fixing that repo: a branch and one draft PR, no GitHub settings or merges, no secrets, follow sibling repos. The MCP server offers the same as the prompt `fix_repo`, and `gutcheck_report` takes `agent` and `cached`.
+- Stale MCP registrations: when an agent still runs an older unpacked GutCheck than the one installed, Settings > AI agents names both versions with **Update to X**, and `gutcheck agents usage` and `gutcheck setup` say so. `gutcheck agents update [--yes]` (from the AppImage) re-registers them, keeping `--allow-actions`.
 - `aur-behind` (warn): a repo's `packaging/aur/*/PKGBUILD` package is older on the AUR than the repo's newest release. Each scan asks the AUR once for every repo, with a short timeout, and stays quiet when offline. The report step points at the repo's own `packaging/aur/README.md`; GutCheck never pushes to the AUR.
 - `pr-runs-awaiting-approval-<n>` (warn): workflow runs on an open PR that wait for a maintainer's approval, with a new `run-approve` action that is planned and previewed like every other.
 - `pr-superseded-<n>` now covers PRs that are not from Dependabot too: an open PR whose every file was changed again by a later merged PR that names a newer version. Its fix closes the PR.
@@ -15,6 +19,11 @@ All notable changes to GutCheck. The format follows [Keep a Changelog](https://k
 - **Workflow, Dependabot and changelog fixes as draft pull requests.** Three new actions edit a repo's files on a new branch made from origin's default branch, push it and open a draft PR; your checkout and current branch are never touched, and the preview shows the exact diff. `workflow-harden` (parts `timeouts`, `concurrency`, `persist-credentials`) adds `timeout-minutes` sized from the job's recent successful runs, a pull-request-only `concurrency` group named after the workflow, and `persist-credentials: false` on checkouts in jobs that never push. `dependabot-groups` adds a minor-and-patch group and a 7-day cooldown to each `.github/dependabot.yml` entry missing them. `changelog-from-tags` drafts a Keep a Changelog `CHANGELOG.md` from the version tags. Edits insert lines only and keep comments and formatting; a file GutCheck cannot read with confidence is left alone. They are the fixes for `actions-no-timeout`, `actions-no-concurrency`, `wf-persist-credentials`, `dependabot-ungrouped` and `no-changelog`, in the app, `gutcheck fix`, the MCP server's `gutcheck_plan`, Fix all (one PR per kind) and the report.
 - `dependabot-no-cooldown` (info): a Dependabot entry without a `cooldown`.
 - `gutcheck fix` and `gutcheck_plan` show a plan's file previews and diffs, not only its commands.
+
+### Changed
+
+- Turning on auto-delete of merged branches now warns, in the finding, the report and the plan, that workflows which check out a PR's branch after the merge fail once the branch is deleted.
+- Enabling CodeQL default setup is refused, with the reason, on a private repo without Advanced Security (GitHub refuses it there) and when it is already on.
 
 ### Fixed
 

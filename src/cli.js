@@ -36,6 +36,39 @@ async function fixAll(engine, repo, f, out, err) {
   return r.ok ? 0 : 1;
 }
 
+// gutcheck fix --all <finding|action> [key=value...]: the same fix in every repo that has the finding
+// (or, for an action, every repo), previewed together; skipped repos are listed with the reason.
+// --yes runs them: one result per repo, and a failure in one repo does not stop the others.
+async function fixBulk(engine, rest, f, out, err) {
+  const [what, ...kv] = rest;
+  if (!what || what === 'all') { err('gutcheck: usage: gutcheck fix --all <finding-id | action-type> [key=value...]'); return 1; }
+  const params = Object.fromEntries(kv.map((p) => p.split(/=(.*)/s)).filter(([k]) => k).map(([k, v]) => [k, parseValue(k, v ?? '')]));
+  const isAction = Object.prototype.hasOwnProperty.call(engine.actions().actions, what);
+  const p = await engine.plan({ items: [isAction ? { all: true, action: { ...params, type: what } } : { all: true, finding: what, params }] });
+  if (!p.ok) {
+    const near = /^No repo has the finding/.test(p.error) && nearest(what, [...new Set(((await engine.findings({ limit: 1000 })).findings || []).map((x) => x.id)), ...Object.keys(engine.actions().actions)]);
+    err(`gutcheck: ${p.error}${near ? ` Did you mean ${P(near)}?` : ''}`);
+    return 1;
+  }
+  out(`${p.bulk.title}  (risk: ${p.bulk.risk})`);
+  for (const x of p.plans) {
+    out(`\n${x.repo}: ${x.title}`);
+    x.commands.forEach((c) => out(`  $ ${c}`));
+    (x.warnings || []).forEach((w) => out(`  ! ${w}`));
+  }
+  const skipped = require('./bulk').groupSkipped(p.skipped);
+  if (skipped.length) out(`\nSkipped ${p.skipped.length}:`);
+  for (const s of skipped) out(`  ${s.repos.join(', ')}: ${s.reason}`);
+  if (!p.plans.length) { out('\nNothing to run.'); return 0; }
+  if (!f.yes) { out(`\nNothing was run. Add --yes to run these in ${p.plans.length === 1 ? 'that repo' : `all ${p.plans.length} repos`}.`); return 0; }
+  const r = await engine.apply({ tokens: p.plans.map((x) => x.token) });
+  out('');
+  for (const x of r.results) { out(`${x.ok ? 'ok     ' : x.skipped ? 'SKIPPED' : 'FAILED '}  ${x.repo || ''}: ${x.title || ''}`); if (x.error) err(`gutcheck: ${x.repo ? `${x.repo}: ` : ''}${x.error}`); }
+  const failed = r.results.filter((x) => !x.ok).length;
+  out(`\n${r.results.length - failed} done${failed ? `, ${failed} not done` : ''}.`);
+  return r.ok ? 0 : 1;
+}
+
 // gutcheck secrets: the status table, or --backup [--yes], --verify, --skip <path> <reason...>.
 // Names come from the filesystem (a cloned repo picks its own), so every one goes through P (printable).
 // The plan's display, warnings, note and results come escaped from the controller and print as they are.
@@ -168,6 +201,10 @@ async function main(argv, { out: rawOut = (s) => process.stdout.write(s + '\n'),
 
   if (cmd === 'remote' && f['clear-cache']) return done(await engine.remote({ clearCache: true }), (r) => out(`Cleared the remote repo cache (${kb(r.freedBytes)}).`));
 
+  if (cmd === 'agents' && rest[0] === 'update') return require('./cli-agents').agentsUpdate({ dataDir: engine.dataDir, env, yes: !!f.yes, out, err, deps: engineOpts.agentDeps });
+  // report --cached: the stored last scan, without scanning again.
+  if (cmd === 'report' && f.cached) { const r = await engine.report({ repo: rest[0], cached: true, agent: !!f.agent }); if (!r.ok) return done(r); out(r.text); return 0; }
+
   const s = await scanned();
   if (!s.ok && cmd !== 'scan') { err(`gutcheck: ${s.error}`); return 1; }
   switch (cmd) {
@@ -213,11 +250,12 @@ async function main(argv, { out: rawOut = (s) => process.stdout.write(s + '\n'),
         for (const x of r.items) out(`${icon[x.severity]} ${x.title}\n    ${x.detail}${x.fix ? `\n    Fix in the app (Settings > AI agents > Check usage) or: ${x.fix.type === 'permissions-prune' ? `gutcheck fix ${x.repo} permissions-prune hashes=${x.fix.hashes.join(',')}` : x.fix.label}` : ''}`);
         if (!r.items.length) out('Everything you have set up was used, and nothing is broken.');
         if (r.note) out(r.note);
+        require('./cli-agents').staleOffer(engine.dataDir, env).forEach((l) => out(l));
       });
     }
     case 'repo': return done(await engine.repoDetail({ repo: rest[0] }), printRepoDetail);
     case 'remote': return done(await engine.remote(), printRemote);
-    case 'report': { const r = await engine.report({ repo: rest[0] }); if (!r.ok) return done(r); out(r.text); return 0; }
+    case 'report': { const r = await engine.report({ repo: rest[0], agent: !!f.agent }); if (!r.ok) return done(r); out(r.text); return 0; }
     case 'clutter': return done(await engine.clutter({ repos: rest }), printClutter);
     case 'quality': return done(await engine.quality({ repos: rest }), printQuality);
     case 'github': return githubCmd(engine, rest, f, out, err, done);
@@ -226,6 +264,7 @@ async function main(argv, { out: rawOut = (s) => process.stdout.write(s + '\n'),
     case 'local-only': return done(await engine.localOnly(), (r) => { if (!r.repos.length) out('No repo holds work that exists only on this machine.'); r.repos.forEach((x) => out(`${P(x.repo)}: ${summarizeLocalOnly(x)}`)); });
     case 'workspace': return done(await engine.workspace(), (r) => r.advice.forEach((x) => out(`${icon[x.severity]} ${x.title}\n    ${x.detail}${x.ref ? `\n    Source: ${x.ref}` : ''}`)));
     case 'fix': {
+      if (f.all) return fixBulk(engine, rest, f, out, err);
       const [repo, what, ...kv] = rest;
       if (!repo || !what) { err('gutcheck: usage: gutcheck fix <repo> <finding-id | action-type> [key=value...]'); return 1; }
       if (what === 'all') return fixAll(engine, repo, f, out, err);

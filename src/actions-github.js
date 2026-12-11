@@ -236,6 +236,12 @@ module.exports = ({ fail, gh, needRemote, defaultBranch, localBranch, cleanText,
       if (p.feature === 'security-fixes') return { risk: 'caution', title: 'Enable Dependabot security updates (opens PRs automatically)', steps: [gh(['api', '-X', 'PUT', `repos/${slug}/automated-security-fixes`], r.path)], undo: `gh api -X DELETE repos/${slug}/automated-security-fixes` };
       if (p.feature === 'secret-scanning') return { risk: 'caution', title: 'Enable secret scanning', steps: [gh(['api', '-X', 'PATCH', `repos/${slug}`, '--input', '-'], r.path, JSON.stringify({ security_and_analysis: { secret_scanning: { status: 'enabled' } } }))] };
       if (p.feature === 'push-protection') return { risk: 'caution', title: 'Enable secret scanning push protection', steps: [gh(['api', '-X', 'PATCH', `repos/${slug}`, '--input', '-'], r.path, JSON.stringify({ security_and_analysis: { secret_scanning: { status: 'enabled' }, secret_scanning_push_protection: { status: 'enabled' } } }))], note: 'Pushes that contain a recognised secret are blocked; whoever pushes can still bypass it with a reason.' };
+      if (p.feature === 'code-scanning') {
+        // Private repos need GitHub Advanced Security (Code Security) for code scanning; GitHub refuses otherwise.
+        const sec = r.security || {};
+        if (sec.codeScanning === 'configured') fail('CodeQL default setup is already on.');
+        if (r.remote.isPublic === false && sec.advancedSecurity !== 'enabled' && sec.codeSecurity !== 'enabled') fail('Code scanning on a private repo needs GitHub Advanced Security (Code Security), which this repo does not have.');
+      }
       if (p.feature === 'code-scanning') return { risk: 'caution', title: 'Enable CodeQL default setup', steps: [gh(['api', '-X', 'PATCH', `repos/${slug}/code-scanning/default-setup`, '-f', 'state=configured'], r.path)], note: 'Runs CodeQL through GitHub Actions on pushes, pull requests and weekly.', undo: `gh api -X PATCH repos/${slug}/code-scanning/default-setup -f state=not-configured` };
       if (p.feature === 'private-reporting') return { risk: 'safe', title: 'Enable private vulnerability reporting', steps: [gh(['api', '-X', 'PUT', `repos/${slug}/private-vulnerability-reporting`], r.path)], undo: `gh api -X DELETE repos/${slug}/private-vulnerability-reporting` };
       return fail('Unknown security feature.');
@@ -250,7 +256,8 @@ module.exports = ({ fail, gh, needRemote, defaultBranch, localBranch, cleanText,
       if (p.description != null) { const d = cleanText(p.description, 350); args.push('--description', d); parts.push(`description "${d}"`); }
       if (typeof p.deleteBranchOnMerge === 'boolean') { args.push(`--delete-branch-on-merge=${p.deleteBranchOnMerge}`); parts.push(`auto-delete merged branches: ${p.deleteBranchOnMerge}`); }
       if (!parts.length) fail('Nothing to change.');
-      return { risk: 'caution', title: `Edit repository settings: ${parts.join(', ')}`, steps: [gh(args, r.path)], note: r.remote.description ? `Previous description: ${r.remote.description}` : undefined };
+      const warnings = p.deleteBranchOnMerge === true ? ['Workflows that check out a PR\'s branch after it is merged (on pull_request closed, or a workflow_run after it) will fail once the branch is deleted automatically.'] : undefined;
+      return { risk: 'caution', title: `Edit repository settings: ${parts.join(', ')}`, steps: [gh(args, r.path)], warnings, note: r.remote.description ? `Previous description: ${r.remote.description}` : undefined };
     },
   },
 

@@ -15,6 +15,7 @@ const Metrics = require('./renderer/metrics');
 const { scanQuality, normalizeSettings, LINE_LIMITS } = require('./quality');
 const { scanTests } = require('./tests');
 const { createSecretsService } = require('./secrets-glue');
+const Bulk = require('./bulk');
 
 const { DAYS_PER_YEAR } = require('./util');
 
@@ -31,8 +32,12 @@ const publicPlan = (token, p) => ({ ok: true, token, type: p.type, repoPath: p.r
 //         trash: (path) => Promise, clipboard: { writeText }, rescan?: (dir) => Promise<result>,
 //         trendStore?: { read(): array, write(array) }, updateSettings?: (patch) => settings,
 //         secretsCtl?: createSecretsCtl() (the secrets scan and backup; left out, there is no secrets section),
-//         remoteStatus?: () => the last scan's remote stage status (remote-stage.js) or null }
-function createService({ known, settings, audit, trash, clipboard = { writeText() {} }, rescan = (d) => scanRepo(d, { deep: false }), trendStore = null, updateSettings = () => ({}), secretsCtl = null, remoteStatus = () => null, planTtl = PLAN_TTL }) {
+//         remoteStatus?: () => the last scan's remote stage status (remote-stage.js) or null,
+//         pace?: () => Promise<{ go, error? }> (bulk.js createPacer; checked before each repo of a
+//         batch that calls the GitHub API in more than one repo) }
+// The default pacer asks GitHub only once a scan has read the rate (gh is set up), never in tests.
+const defaultPace = Bulk.createPacer({ refresh: async () => (github.getRate().core ? github.refreshRate() : github.getRate()) });
+function createService({ known, settings, audit, trash, clipboard = { writeText() {} }, rescan = (d) => scanRepo(d, { deep: false }), trendStore = null, updateSettings = () => ({}), secretsCtl = null, remoteStatus = () => null, planTtl = PLAN_TTL, pace = defaultPace }) {
   const plans = new Map(); // token -> { plan, expires } (only these stored plans can ever run)
   const busy = new Set(); // repo paths with an action in flight
   let clutterScanning = false;
@@ -86,6 +91,25 @@ function createService({ known, settings, audit, trash, clipboard = { writeText(
     return out;
   }
 
+  // The same fix in every repo that has the finding (or, for an action type, every repo): one plan
+  // per repo, and the rest skipped with the reason (bulk.js). Skipped plans are forgotten.
+  async function planBulk({ finding, action, params } = {}) {
+    if (!finding && !(action && typeof action.type === 'string')) return { ok: false, error: 'Name a finding id or an action type.' };
+    const targets = Bulk.bulkTargets([...known.values()], { finding, action });
+    if (!targets.length) return { ok: false, error: finding ? `No repo has the finding "${finding}".` : 'No repos scanned.' };
+    const items = targets.map((r) => Bulk.itemFor(r, { finding, action, params }));
+    const planned = [];
+    for (let i = 0; i < targets.length; i += 200) {
+      const chunk = items.slice(i, i + 200).map((it, k) => (it.skip ? null : { dir: targets[i + k].path, action: it.action }));
+      const got = await planActions(chunk.filter(Boolean));
+      let g = 0;
+      for (const [k, c] of chunk.entries()) planned.push(c ? got[g++] : { ok: false, error: items[i + k].skip });
+    }
+    const { plans: ok, skipped } = Bulk.combine(targets, planned);
+    for (const s of skipped) if (s.token) { plans.delete(s.token); delete s.token; }
+    return { ok: true, finding: finding || null, action: action ? action.type : null, ...Bulk.headline(finding || action.type, ok, skipped), plans: ok, skipped };
+  }
+
   // opts.confirm: { token: repo name } must name the repo for every danger plan, from every caller:
   // the app passes what the user typed in its review dialog, the CLI and MCP what the caller passed.
   // Plans run in order, and a failed one stops the rest for the same repo (a failed pull must not be
@@ -100,6 +124,13 @@ function createService({ known, settings, audit, trash, clipboard = { writeText(
     // must not expire the later steps the user already reviewed. opts.startedAt carries it across calls.
     const started = typeof opts.startedAt === 'number' ? opts.startedAt : Date.now();
     const note = (r, p) => { if (!r.ok && p && !p.outsideRepo) failed.add(p.repoPath); out.push(r); };
+    // A batch that calls the GitHub API in more than one repo (a bulk fix) checks the rate limit before
+    // each of those repos: it waits for a close reset, or stops and says so (the rest are skipped).
+    const usesGh = (p) => (p.steps || []).some((st) => st.cmd === 'gh');
+    const ghRepos = new Set(tokens.map((t) => plans.get(t)).filter((e) => e && usesGh(e.plan)).map((e) => e.plan.repoPath));
+    const paced = ghRepos.size > 1 && typeof pace === 'function';
+    let paceStop = null;
+    let pacedRepo = null;
     // opts.onProgress (the app's footer bar): { index, total, repoName, title, phase, step, steps, text }.
     // phase: 'start', 'step' (a command of the plan), 'rescan', 'done'. Never throws into the batch.
     const tell = (o) => { if (typeof opts.onProgress === 'function') { try { opts.onProgress({ total: tokens.length, ...o }); } catch {} } };
@@ -112,6 +143,14 @@ function createService({ known, settings, audit, trash, clipboard = { writeText(
         if (!entry || entry.expires < started) { out.push({ ok: false, error: `Plan expired (plans last ${Math.round(planTtl / 60000)} minutes). Plan it again and review it.` }); continue; }
         const p = entry.plan;
         if (failed.has(p.repoPath) && !p.outsideRepo) { out.push({ ok: false, skipped: true, repoName: p.repoName, title: p.title, error: 'Skipped: an earlier change to this repo failed, so the rest did not run.' }); continue; }
+        if (paced && usesGh(p) && p.repoPath !== pacedRepo) {
+          if (!paceStop) {
+            pacedRepo = p.repoPath;
+            const g = await pace({ onWait: (w) => tell({ index, phase: 'wait', text: w.text, ...who }) });
+            if (!g.go) paceStop = g.error;
+          }
+          if (paceStop) { out.push({ ok: false, skipped: true, repoName: p.repoName, title: p.title, error: paceStop }); continue; }
+        }
         if (p.confirmName && !(opts.confirm && opts.confirm[token] === p.confirmName)) { note({ ok: false, repoName: p.repoName, title: p.title, error: `This is a dangerous action: confirm it by passing the repo name "${p.confirmName}" for this token.` }, p); continue; }
         if (!known.has(p.repoPath)) { note({ ok: false, repoName: p.repoName, title: p.title, error: 'This repo is no longer in the scanned workspace.' }, p); continue; }
         if (settings().readOnly) { note({ ok: false, repoName: p.repoName, title: p.title, error: 'Read-only mode is on.' }, p); continue; }
@@ -263,7 +302,7 @@ function createService({ known, settings, audit, trash, clipboard = { writeText(
   // A review may be open, or a plan may be running right now (its token is already used up).
   const hasPlans = () => busy.size > 0 || [...plans.values()].some((v) => v.expires >= Date.now());
 
-  return { planActions, applyActions, forgetPlans, hasPlans, clutterScan, qualityScan, testsScan, secretsScan, secrets, qualitySettings, setQualitySettings, reportText, copyReport, wsAdvice, recordScan, trend };
+  return { planActions, planBulk, applyActions, forgetPlans, hasPlans, clutterScan, qualityScan, testsScan, secretsScan, secrets, qualitySettings, setQualitySettings, reportText, copyReport, wsAdvice, recordScan, trend };
 }
 
 module.exports = { createService, AGENT_PLAN_TTL };

@@ -10,7 +10,7 @@ const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { run } = require('./exec');
-const { staleCopies } = require('./app-version');
+const { staleCopies, isOutdated, registeredVersion } = require('./app-version');
 
 const NAME = 'gutcheck';
 const PLAN_TTL = 5 * 60 * 1000;
@@ -87,7 +87,8 @@ function registered(c, home, env) {
     const m = /^\s*\[mcp_servers\.gutcheck\]\s*$([\s\S]*?)(?=^\s*\[|$(?![\s\S]))/m.exec(t);
     if (!m) return null;
     const cmd = /^\s*command\s*=\s*"([^"]*)"/m.exec(m[1]);
-    return { command: cmd ? cmd[1] : null };
+    const args = /^\s*args\s*=\s*\[([^\]]*)\]/m.exec(m[1]);
+    return { command: cmd ? cmd[1] : null, args: args ? [...args[1].matchAll(/"([^"]*)"/g)].map((x) => x[1]) : undefined };
   }
   const r = readJson(c.file);
   return (r.data && isObj(r.data[c.key]) && r.data[c.key][NAME]) || null;
@@ -149,7 +150,10 @@ function createAgentConnect(opts = {}) {
         try { entry = registered(c, home, env); } catch {}
         // Connected, but to another copy of GutCheck (an older version, or the AppImage itself, which agents cannot mount).
         const outdated = !!(entry && entry.command && entry.command !== cmd.command);
-        return { id: c.id, name: c.name, kind: c.kind, installed, configured: !!entry, outdated, file: c.file || null, docs: c.docs, snippet: snippet(c, copyCmd) };
+        // The version it runs, when it is an older unpacked copy than this app (the Update offer says so).
+        const version = entry ? registeredVersion(entry.command) : null;
+        const stale = isOutdated(version, (opts.launch || {}).version) ? { from: version, to: String(opts.launch.version) } : null;
+        return { id: c.id, name: c.name, kind: c.kind, installed, configured: !!entry, outdated: outdated || !!stale, stale, file: c.file || null, docs: c.docs, snippet: snippet(c, copyCmd) };
       }),
     };
   }
@@ -276,10 +280,23 @@ function createAgentConnect(opts = {}) {
   return { status, plan, planCleanup, planFix, usageScan, apply };
 }
 
+// Agents whose registered GutCheck MCP server is an older unpacked copy than `installed`:
+// [{ id, name, from, to, allowActions }]. The CLI's `agents` and `setup` offer the update with this.
+function staleRegistrations(installed, { home = os.homedir(), platform = process.platform, env = process.env } = {}) {
+  const out = [];
+  for (const c of clients(home, platform, env)) {
+    let entry = null;
+    try { entry = registered(c, home, env); } catch {}
+    const from = entry ? registeredVersion(entry.command) : null;
+    if (isOutdated(from, installed)) out.push({ id: c.id, name: c.name, from, to: String(installed), allowActions: Array.isArray(entry.args) ? entry.args.includes('--allow-actions') : false });
+  }
+  return out;
+}
+
 // The claude program (on PATH, or the copy bundled with Claude Desktop), or null.
 function claudeBin(env = process.env, home = os.homedir(), platform = process.platform) {
   const c = clients(home, platform, env).find((x) => x.id === 'claude-code');
   return c ? findBin(c, env, dirs(home, platform, env).appData) : null;
 }
 
-module.exports = { createAgentConnect, serverCommand, clients, snippet, claudeBin, NAME };
+module.exports = { createAgentConnect, serverCommand, clients, snippet, claudeBin, staleRegistrations, NAME };

@@ -19,6 +19,8 @@ const FixAll = require('./renderer/fix-all');
 const { createSecretsCtl } = require('./secrets-ctl');
 const { engineSecrets, SECRET_TYPES, MCP_REFUSAL } = require('./secrets-glue');
 const { engineGitHub } = require('./engine-github');
+const { writeLastScan, readLastScan } = require('./last-scan');
+const { agentBrief } = require('./agent-brief');
 
 const DANGER_OFF = 'This is a dangerous action. An agent can run it only when GutCheck\'s MCP server was started with --allow-danger as well as --allow-actions; otherwise ask the user to run it in the GutCheck app or with the gutcheck command.';
 const OFF = 'Actions are turned off: start GutCheck with --allow-actions to plan and apply changes. Everything else works read-only.';
@@ -55,7 +57,7 @@ function createEngine(opts = {}) {
   let ws = null; // the shared workspace scanner, made once the service exists
   const settings = () => {
     const s = store.load();
-    return { ...s, root: (ws && ws.root()) || s.root, readOnly: !allowActions || !!s.readOnly };
+    return { ...s, root: (ws && ws.root()) || cachedRoot || s.root, readOnly: !allowActions || !!s.readOnly };
   };
   const trendFile = path.join(dir, 'trend.json');
   const trendStore = {
@@ -80,8 +82,9 @@ function createEngine(opts = {}) {
   });
 
   const remoteCache = (opts.remoteDeps && opts.remoteDeps.cache) || createRemoteCache({ root: path.join(dir, 'remote-cache') });
-  ws = createWorkspaceScanner({ known, service, policy: policy.load, seen, onScanned: (r, results, deep, extraRoots) => uqStatus.writeStatus(dir, uqStatus.buildStatus(r, results, { deep, extraRoots })), remote: { settings: () => store.load().remote, cache: remoteCache, ...(opts.remoteDeps || {}) }, extraRoots: (r) => extrasFor(r, store.load()) });
-  const root = () => ws.root();
+  ws = createWorkspaceScanner({ known, service, policy: policy.load, seen, onScanned: (r, results, deep, extraRoots) => { uqStatus.writeStatus(dir, uqStatus.buildStatus(r, results, { deep, extraRoots, rate: require('./github').getRate() })); writeLastScan(dir, r, results); }, remote: { settings: () => store.load().remote, cache: remoteCache, ...(opts.remoteDeps || {}) }, extraRoots: (r) => extrasFor(r, store.load()) });
+  let cachedRoot = null; // the workspace of a stored scan loaded by report --cached
+  const root = () => ws.root() || cachedRoot;
   const via = opts.via || 'cli';
   // Secret files: a read for everyone; backup, verify and skip for the CLI only (MCP is refused).
   const secrets = engineSecrets({ service, via, readOnly: () => !!store.load().readOnly, ensure: (o) => ensure(o) });
@@ -172,12 +175,25 @@ function createEngine(opts = {}) {
     return { ok: true, status: ws.remoteStatus(), cacheBytes: remoteCache.sizeBytes() };
   }
 
-  async function report({ repo, onProgress } = {}) {
-    const s = await ensure({ onProgress });
+  // The stored last scan in place of a new one (report --cached): nothing is scanned and GitHub is
+  // not asked. Only when nothing is in memory yet, so a live scan is never replaced by an older one.
+  function loadCached() {
+    if (known.size) return { ok: true };
+    const c = readLastScan(dir);
+    if (!c || !c.results.length) return { ok: false, error: 'No stored scan yet: run gutcheck scan once (or scan in the app), then use --cached.' };
+    const no = via === 'mcp' && agentRootRefusal(c.root || '/', store.load()); // an agent reads only the user's workspace
+    if (no) return { ok: false, error: no };
+    for (const r of c.results) if (r && r.path) known.set(r.path, r);
+    cachedRoot = c.root; return { ok: true, ts: c.ts };
+  }
+
+  // agent: the brief for a coding agent (agent-brief.js) goes first. cached: the last stored scan.
+  async function report({ repo, onProgress, cached = false, agent = false } = {}) {
+    const s = cached ? loadCached() : await ensure({ onProgress });
     if (!s.ok) return s;
-    let d;
-    if (repo) { const x = resolve(repo); if (x.error) return { ok: false, error: x.error }; d = x.repo.path; }
-    return service.reportText(d);
+    const x = repo ? resolve(repo) : {};
+    const r = x.error ? { ok: false, error: x.error } : await service.reportText(x.repo && x.repo.path);
+    return r.ok && agent ? { ...r, text: agentBrief(x.repo ? x.repo.name : 'the repos in this workspace') + r.text } : r;
   }
 
   const dirsOf = (names) => {
@@ -219,6 +235,9 @@ function createEngine(opts = {}) {
     if (!s.ok) return s;
     if (!Array.isArray(items) || !items.length) return { ok: false, error: 'Pass items: [{ repo, action: { type, ... } } or { repo, finding }].' };
     if (via === 'mcp' && items.some((it) => it && (it.secretBackup !== undefined || SECRET_TYPES.has(it.action && it.action.type)))) return { ok: false, error: MCP_REFUSAL };
+    // { all: true, finding | action, params? } with no repo: the same fix in every repo (bulk.js).
+    const bulk = items.find((it) => it && it.all && !it.repo);
+    if (bulk) return items.length > 1 ? { ok: false, error: 'Plan a fix for every repo on its own, without other items.' } : planAll(bulk);
     const resolved = [];
     const errors = [];
     const decisions = [];
@@ -280,6 +299,14 @@ function createEngine(opts = {}) {
     const shown = (p) => (dangerOff && p.ok && p.confirmName ? { ok: false, repo: p.repoName, title: p.title, risk: p.risk, commands: p.display.map((d) => d.text), error: DANGER_OFF } : pub(p));
     const held = plans.filter(isHeld).map((p) => { const { token, ...rest } = pub(p); return { ...rest, note: 'This runs the repo\'s own code: ask the user to run this in the GutCheck app or CLI.' }; });
     return { ok: true, plans: [...plans.filter((p, k) => !isHeld(p, k)).map(shown), ...errors], ...(held.length ? { held } : {}), ...(decisions.length ? { decisions } : {}) };
+  }
+
+  async function planAll(it) {
+    const action = it.action && typeof it.action === 'object' ? it.action : null;
+    if (SECRET_TYPES.has(action && action.type)) return { ok: false, error: via === 'mcp' ? MCP_REFUSAL : 'Back up secret files with gutcheck secrets --backup.' };
+    const b = await service.planBulk({ finding: typeof it.finding === 'string' ? it.finding : null, action, params: it.params });
+    if (!b.ok) return b;
+    return { ok: true, bulk: { finding: b.finding, action: b.action, title: b.title, risk: b.risk }, plans: b.plans.map((p) => ({ ok: true, token: p.token, repo: p.repoName, title: p.title, risk: p.risk, commands: p.display.map((d) => d.text), warnings: p.warnings, undo: p.undo, note: p.note })), skipped: b.skipped };
   }
 
   // Only plans returned by plan() can run. Danger plans need confirm: { <token>: '<repo name>' }.

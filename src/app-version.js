@@ -18,11 +18,24 @@ function recordAppVersion(dataDir, version) {
   } catch {}
 }
 
+// The version the app last recorded, or null.
+function installedVersion(dataDir) {
+  try { const v = JSON.parse(fs.readFileSync(path.join(dataDir, FILE), 'utf8')).version; return v ? String(v) : null; } catch { return null; }
+}
+// True when `version` is older than `installed` (both known). The MCP notice and the stale agent
+// registrations (agent-connect.js) both use this.
+const isOutdated = (version, installed) => !!(version && installed && cmpVersion(version, installed) < 0);
+
+// The GutCheck version an agent's registered command runs: the unpacked copy <data>/mcp-app/<version>/.
+function registeredVersion(command) {
+  const m = /[\\/]mcp-app[\\/]([^\\/]+)[\\/]/.exec(String(command || ''));
+  return m && /^\d+(\.\d+)*$/.test(m[1]) ? m[1] : null;
+}
+
 // A notice for agents when the installed app is newer than this server, else null.
 function outdatedNotice(dataDir, version) {
-  let installed;
-  try { installed = JSON.parse(fs.readFileSync(path.join(dataDir, FILE), 'utf8')).version; } catch { return null; }
-  if (!installed || cmpVersion(version, installed) >= 0) return null;
+  const installed = installedVersion(dataDir);
+  if (!isOutdated(version, installed)) return null;
   return `This MCP server is GutCheck ${version}, but GutCheck ${installed} is installed. Its checks and fixes may be out of date. Tell the user: open GutCheck, go to Settings > AI agents, press Update, then start a new agent session.`;
 }
 
@@ -41,4 +54,4 @@ function staleCopies(dataDir, keep, inUse = []) {
   return out;
 }
 
-module.exports = { recordAppVersion, outdatedNotice, staleCopies };
+module.exports = { recordAppVersion, outdatedNotice, staleCopies, installedVersion, isOutdated, registeredVersion };

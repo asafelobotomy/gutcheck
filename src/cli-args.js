@@ -14,7 +14,10 @@ Usage: gutcheck <command> [options]      gutcheck help <command> shows one comma
                                 also shows a desktop notification (for a cron job or systemd timer)
   findings                      every finding; filter with --repo, --severity error|warn|info, --category
   repo <name>                   one repo in full: git state, open PRs, failed CI runs, findings
-  report [repo]                 the Markdown fix plan ("Copy for LLM")
+  report [repo] [--cached] [--agent]
+                                the Markdown fix plan ("Copy for LLM"); --cached builds it from the
+                                last scan without scanning again; --agent starts it with a brief for
+                                a coding agent fixing that repo (branch, one draft PR, no settings)
   clutter [repo...]             caches, temp files, stray env files (read-only)
   quality [repo...]             code-quality scan (read-only)
   tests [repo...]               test review: missing, skipped and assertion-free tests, CI gaps,
@@ -41,6 +44,11 @@ Usage: gutcheck <command> [options]      gutcheck help <command> shows one comma
   fix <repo> <finding|action> [key=value...]
                                 plan a fix and show the exact commands; add --yes to run them
                                 (and --confirm <repo name> for dangerous ones)
+  fix --all <finding|action> [key=value...]
+                                the same fix in every repo that has that finding (an action: every
+                                repo), in one preview; repos where it can't apply are listed with the
+                                reason. --yes runs it repo by repo (one failure does not stop the
+                                rest), pacing GitHub API calls by the rate limit
   fix <repo> all                every automatic fix for the repo in run order, and the choices
                                 only you can make (commit message, PRs...) with how to make them
   ignore <repo> <finding> <reason...>
@@ -53,6 +61,8 @@ Usage: gutcheck <command> [options]      gutcheck help <command> shows one comma
   agents usage [--live --yes]   which skills, plugins and MCP servers your agents use (reads only tool
                                 names from Claude Code's transcripts); --live --yes also starts each
                                 MCP server once to see whether it works
+  agents update [--yes]         re-register GutCheck's MCP server with agents that still run an older
+                                copy than the one installed (run it from the AppImage)
   history [--limit n]           changes GutCheck has made
   mcp [--allow-actions [--allow-danger]]
                                 run as an MCP server on stdio (read-only unless --allow-actions;
@@ -70,9 +80,9 @@ Exit codes: 0 done, 1 error or bad usage, 2 secrets backup left a file out, 3 --
 // Everything the command line takes. A typo (--yess, "findigs") is an error before anything is scanned
 // or run, never a silent preview or a full scan followed by "unknown command".
 const COMMANDS = [...UQ_COMMANDS, 'help', 'mcp', 'scan', 'new', 'findings', 'repo', 'report', 'clutter', 'quality', 'tests', 'workspace', 'local-only', 'remote', 'github', 'secrets', 'actions', 'fix', 'ignore', 'unignore', 'ignored', 'drift', 'baseline', 'history', 'agents'];
-const SUBCOMMANDS = { github: ['search', 'mine', 'clone', 'fork'], baseline: ['init'], agents: ['usage'] };
+const SUBCOMMANDS = { github: ['search', 'mine', 'clone', 'fork'], baseline: ['init'], agents: ['usage', 'update'] };
 const VALUE_FLAGS = ['root', 'repo', 'severity', 'category', 'confirm', 'limit', 'skip', 'fail-on', 'workspace', 'hours', 'add-workspace', 'remove-workspace'];
-const FLAGS = [...VALUE_FLAGS, 'json', 'deep', 'yes', 'all', 'notify', 'help', 'version', 'remote', 'no-remote', 'clear-cache', 'backup', 'verify', 'live', 'allow-actions', 'allow-danger', 'uq', 'off', 'security', 'show'];
+const FLAGS = [...VALUE_FLAGS, 'json', 'deep', 'yes', 'all', 'notify', 'help', 'version', 'remote', 'no-remote', 'clear-cache', 'backup', 'verify', 'live', 'cached', 'agent', 'allow-actions', 'allow-danger', 'uq', 'off', 'security', 'show'];
 const SHORT = { h: 'help', V: 'version', v: 'version' };
 const SEVERITIES = ['error', 'warn', 'info'];
 

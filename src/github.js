@@ -275,6 +275,8 @@ async function fetchSecurity(ref, opts = {}) {
     pushProtection: st(sa, 'secret_scanning_push_protection'),
     securityUpdates: st(sa, 'dependabot_security_updates'),
     codeScanning: cs.ok && cs.data ? cs.data.state : null,
+    advancedSecurity: st(sa, 'advanced_security'),
+    codeSecurity: st(sa, 'code_security'),
     privateReporting: pvr.ok && pvr.data ? !!pvr.data.enabled : null,
   };
   secCache.set(key, { at: Date.now(), val });

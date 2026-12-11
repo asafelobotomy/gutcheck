@@ -11,6 +11,7 @@ const { setAutostart, isAutostart, HIDDEN_FLAG } = require('./autostart');
 const { createSettingsStore } = require('./settings');
 const { createAgentConnect } = require('./agent-connect');
 const { recordAppVersion } = require('./app-version');
+const { writeLastScan } = require('./last-scan');
 const { createPolicyStore, driftReport, inactiveIgnores } = require('./policy');
 const sched = require('./schedule');
 const { createWorkspaceScanner } = require('./workspace-scan');
@@ -163,9 +164,11 @@ const rescan = async (dir) => (await ws.refresh(dir)) || known.get(dir); // same
 const secretsCtl = createSecretsCtl({ dataDir: app.getPath('userData'), settings: { load: loadSettings, update: updateSettings }, audit: (e) => audit({ ...e, via: 'app' }) });
 const service = createService({ known, settings: loadSettings, audit, trash: (f) => shell.trashItem(f), clipboard, rescan, trendStore, updateSettings, secretsCtl, remoteStatus: () => ws && ws.remoteStatus() });
 const remoteCache = createRemoteCache({ root: path.join(app.getPath('userData'), 'remote-cache') });
-ws = createWorkspaceScanner({ known, service, policy: policyNow, seen: seen(), onScanned: (r, results, deep, extraRoots) => uqStatus.writeStatus(app.getPath('userData'), uqStatus.buildStatus(r, results, { deep, extraRoots })), remote: { settings: () => loadSettings().remote, cache: remoteCache }, extraRoots: (r) => extrasFor(r, loadSettings()), onBegin: (total) => send('scan:begin', { total }), onRepo: (res, done, total, stage) => send('scan:repo', { res, done, total, stage }) });
+ws = createWorkspaceScanner({ known, service, policy: policyNow, seen: seen(), onScanned: (r, results, deep, extraRoots) => { uqStatus.writeStatus(app.getPath('userData'), uqStatus.buildStatus(r, results, { deep, extraRoots, rate: github.getRate() })); writeLastScan(app.getPath('userData'), r, results); }, remote: { settings: () => loadSettings().remote, cache: remoteCache }, extraRoots: (r) => extrasFor(r, loadSettings()), onBegin: (total) => send('scan:begin', { total }), onRepo: (res, done, total, stage) => send('scan:repo', { res, done, total, stage }) });
 
 handle('action:plan', (_e, { items } = {}) => service.planActions(items));
+// The overview's "Fix in all N repos…": one finding id, planned in every repo that has it (bulk.js).
+handle('action:plan-bulk', (_e, { finding } = {}) => (typeof finding === 'string' && finding ? service.planBulk({ finding }) : { ok: false, error: 'Bad request' }));
 // confirm: { token: the repo name the user typed } for each dangerous plan; the service checks it.
 // Progress goes to the window's footer bar as each plan, step and rescan starts (action:progress).
 handle('action:apply', (_e, { tokens, confirm } = {}) => service.applyActions(tokens, { confirm: confirm && typeof confirm === 'object' ? confirm : {}, onProgress: (p) => send('action:progress', p) }));
