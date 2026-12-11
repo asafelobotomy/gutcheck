@@ -4,7 +4,7 @@
 
 const { daysAgo, DAYS_PER_YEAR, BROKEN_RUN_STREAK } = require('./util');
 const { checkWorkflowAudits } = require('./checks-workflows');
-const { checkLocalOnly } = require('./local-only');
+const { checkLocalOnly, checkNestedClones } = require('./local-only');
 const { checkWorkflows, checkGitHygiene, checkProject, checkSecurityFeatures } = require('./checks-hygiene');
 const { checkAgents } = require('./agents');
 const { checkDepAutomation } = require('./dep-automation');
@@ -57,8 +57,15 @@ function checkPRs(s) {
     }
     if (pr.mergeable === 'CONFLICTING')
       out.push({ id: 'pr-conflict-' + pr.number, category: 'PRs', severity: 'error', title: `PR #${pr.number} has merge conflicts`, detail: pr.title, url: pr.url });
-    if (pr.statusCheckRollup === 'FAILURE')
-      out.push({ id: 'pr-ci-' + pr.number, category: 'PRs', severity: 'error', title: `PR #${pr.number} has failing checks`, detail: pr.title, url: pr.url });
+    if (pr.statusCheckRollup === 'FAILURE') {
+      // The same check failing on the default branch's latest commit was broken before this PR.
+      const def = s.remote && s.remote.defaultBranch;
+      const failing = pr.failingChecks || [];
+      const shared = def ? failing.filter((n) => (s.remote.defaultFailing || []).includes(n)) : [];
+      const inherited = shared.length > 0 && shared.length === failing.length; // warn only when every failure is shared
+      const detail = shared.length ? `${pr.title}. ${shared.join(', ')} also failing on ${def}: not caused by this PR` : pr.title;
+      out.push({ id: 'pr-ci-' + pr.number, category: 'PRs', severity: inherited ? 'warn' : 'error', title: `PR #${pr.number} has failing checks`, detail, url: pr.url });
+    }
     if (age >= STALE_PR_DAYS && !pr.isDraft)
       out.push({ id: 'pr-stale-' + pr.number, category: 'PRs', severity: 'warn', title: `PR #${pr.number} stale for ${age} days`, detail: pr.title, url: pr.url });
     if (pr.reviewDecision === 'APPROVED' && pr.mergeable === 'MERGEABLE' && (pr.statusCheckRollup === 'SUCCESS' || pr.statusCheckRollup === 'NONE')) // not while checks still run
@@ -197,7 +204,7 @@ const onGitHub = (fs) => fs.map((f) => ({ ...f, scope: 'github' }));
 function evaluate(snapshot) {
   const deps = checkDeps(snapshot).map((f) => (GITHUB_DEP_IDS.has(f.id) ? { ...f, scope: 'github' } : f));
   return score([...onGitHub(checkCI(snapshot)), ...onGitHub(checkPRs(snapshot)), ...checkBranches(snapshot), ...checkFiles(snapshot), ...deps, ...checkDepAutomation(snapshot), ...onGitHub(checkRepoSettings(snapshot)),
-    ...checkWorkflows(snapshot), ...checkWorkflowAudits(snapshot), ...checkGitHygiene(snapshot), ...checkProject(snapshot), ...checkRelease(snapshot), ...checkRuntimeEol(snapshot), ...checkDrift(snapshot), ...onGitHub(checkSecurityFeatures(snapshot)), ...onGitHub(checkRepoRules(snapshot)), ...checkAgents(snapshot), ...checkGitState(snapshot), ...checkLocalOnly(snapshot)]);
+    ...checkWorkflows(snapshot), ...checkWorkflowAudits(snapshot), ...checkGitHygiene(snapshot), ...checkProject(snapshot), ...checkRelease(snapshot), ...checkRuntimeEol(snapshot), ...checkDrift(snapshot), ...onGitHub(checkSecurityFeatures(snapshot)), ...onGitHub(checkRepoRules(snapshot)), ...checkAgents(snapshot), ...checkGitState(snapshot), ...checkLocalOnly(snapshot), ...checkNestedClones(snapshot)]);
 }
 
 module.exports = { STALE_PR_DAYS, STALE_BRANCH_DAYS, staleBranches, evaluate, score, checkPRs, checkFiles, checkDeps, checkRepoSettings };

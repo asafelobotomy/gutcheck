@@ -2,6 +2,8 @@
 // and untracked changes, and missing or deleted remotes. Read-only: every git call goes through
 // exec.git, and refs are passed in full (refs/heads/<name>) so no branch name reads as an option.
 
+const fs = require('node:fs');
+const path = require('node:path');
 const { git } = require('./exec');
 const { plural, printable, list } = require('./util');
 
@@ -36,6 +38,41 @@ async function collectLocalOnly(dir, facts = {}) {
   return lo;
 }
 
+// Untracked folders (git status "? name/") that are clones of their own: a .git folder, a clean
+// tree, nothing stashed and no commits on any branch that no remote has. Such a folder holds none
+// of the user's work, so it is not counted as untracked. Returns [{ rel, url }].
+const MAX_NESTED = 20;
+async function nestedClones(dir, rels) {
+  const out = [];
+  for (const rel of rels.filter((r) => r.endsWith('/')).slice(0, MAX_NESTED)) {
+    const abs = path.join(dir, rel);
+    try { if (!fs.lstatSync(path.join(abs, '.git')).isDirectory()) continue; } catch { continue; }
+    const run = (args) => git(args, { cwd: abs });
+    const [st, local, stash, url] = await Promise.all([
+      run(['status', '--porcelain=v2', '--branch', '--ignore-submodules=dirty']),
+      run(['rev-list', '--count', '--branches', '--not', '--remotes']),
+      run(['rev-parse', '-q', '--verify', 'refs/stash']),
+      run(['remote', 'get-url', 'origin']),
+    ]);
+    if (!st.ok || !local.ok || !url.ok || stash.ok) continue;
+    const ls = lines(st.stdout);
+    const ab = ls.find((l) => l.startsWith('# branch.ab '));
+    const clean = !ls.some((l) => !l.startsWith('#')) && ab && /\+0 -\d+/.test(ab) && Number(local.stdout.trim()) === 0;
+    // Credentials never leave the scan: user:token@ is cut from the URL.
+    if (clean) out.push({ rel: rel.slice(0, -1), url: url.stdout.trim().replace(/^([a-z+]+:\/\/)[^/@]*@/i, '$1') });
+  }
+  return out;
+}
+
+// Each clean nested clone, as an info finding: it is not the user's uncommitted work.
+function checkNestedClones(s) {
+  return ((s.git && s.git.nestedClones) || []).map((n) => ({
+    id: 'git-nested-clone-' + n.rel, category: 'Branches', severity: 'info',
+    title: `Nested clone of ${printable(n.url)}, no local changes`,
+    detail: `${printable(n.rel)}/ is a separate git clone inside this repo, with nothing of its own to save. Add "/${printable(n.rel)}/" to .git/info/exclude, or remove the folder.`,
+  }));
+}
+
 // "2 branches, 1 stash, 3 uncommitted, 1 untracked", or '' when nothing is local-only.
 function summarizeLocalOnly(lo) {
   if (!lo || !lo.any) return '';
@@ -67,4 +104,4 @@ function checkLocalOnly(s) {
   }];
 }
 
-module.exports = { collectLocalOnly, summarizeLocalOnly, checkLocalOnly, MAX_BRANCHES };
+module.exports = { collectLocalOnly, summarizeLocalOnly, checkLocalOnly, nestedClones, checkNestedClones, MAX_BRANCHES };
