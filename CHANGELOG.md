@@ -4,6 +4,8 @@ All notable changes to GutCheck. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+## [0.35.0] - 2026-12-11
+
 ### Added
 
 - `gutcheck github search|mine|clone|fork`: the From GitHub view on the command line. Search GitHub, list your own repos with which are cloned here, and clone or fork into the scanned folder. Clone and fork show the exact `gh` command first and run only with `--yes`; Read-only mode stops them, and each one is recorded in History.
@@ -526,7 +528,8 @@ All notable changes to GutCheck. The format follows [Keep a Changelog](https://k
 
 - First release: health checks for every git repo in a folder.
 
-[Unreleased]: https://github.com/asafelobotomy/gutcheck/compare/v0.34.0...HEAD
+[Unreleased]: https://github.com/asafelobotomy/gutcheck/compare/v0.35.0...HEAD
+[0.35.0]: https://github.com/asafelobotomy/gutcheck/compare/v0.34.0...v0.35.0
 [0.34.0]: https://github.com/asafelobotomy/gutcheck/compare/v0.33.0...v0.34.0
 [0.33.0]: https://github.com/asafelobotomy/gutcheck/compare/v0.32.0...v0.33.0
 [0.32.0]: https://github.com/asafelobotomy/gutcheck/compare/v0.31.0...v0.32.0
