@@ -4,7 +4,9 @@
 //  - LSP plugins: the repo's main languages against Claude Code's official LSP plugins and whether
 //    the language server is on PATH (LSP plugins add almost nothing to a session's context);
 //  - permission rules in .claude/settings.local.json that look like one-offs. Rule values are never
-//    put in a finding: only a redacted shape (tool, first command word, length, flags) and a short hash.
+//    put in a finding: only a redacted shape (tool, first command word, length, flags) and a short hash;
+//  - the repo's agent rules against the user's ~/.claude/CLAUDE.md on releases, tags and the AUR
+//    (agent-rules.js): only the two lines that disagree, cut short and redacted.
 
 const fs = require('node:fs');
 const os = require('node:os');
@@ -13,6 +15,7 @@ const crypto = require('node:crypto');
 const { git } = require('./exec');
 const { plural, list } = require('./util');
 const R = require('./quality/rules');
+const { ruleConflict, checkRuleConflict } = require('./agent-rules');
 
 const KB = 1024;
 const INSTR_INFO = 12 * KB; // a core file of 4-12 KB, topic files read on demand
@@ -189,7 +192,7 @@ async function scanContext(dir, { home = os.homedir(), env = process.env } = {})
       .filter((x) => x.files >= LANG_MIN_FILES || x.files / total >= 0.1)
       .map((x) => ({ ...x, installed: installed.has(x.name), enabled: enabled.has(x.name), binary: onPath(x.command, env) }));
   }
-  return { instructions, lsp, permissions: permissionRules(dir) };
+  return { instructions, lsp, permissions: permissionRules(dir), ruleConflict: ruleConflict(dir, home, readText) };
 }
 
 function checkContext(s) {
@@ -220,7 +223,7 @@ function checkContext(s) {
   const rest = one.filter((p) => !p.tokenLike);
   if (rest.length)
     add('agent-permissions-oneoff', 'info', `${plural(rest.length, 'one-off permission rule')} in .claude/settings.local.json`, `${list(rest.map((p) => `${p.shape} #${p.hash}`), 5)}. Rules approved for a single exact command (long, multi-line or with literal paths or text) rarely match again but stay in the file. Values are never shown.`, { ref: REFS.permissions, fix: { type: 'permissions-prune', label: 'Remove…', hashes: rest.map((p) => p.hash) } });
-  return out;
+  return [...out, ...checkRuleConflict(c.ruleConflict)];
 }
 
 module.exports = { scanContext, checkContext, importsOf, sections, measure, classifyRule, hashRule, lspCatalog, lspMarketplace, LSP_FALLBACK, INSTR_INFO, INSTR_WARN };

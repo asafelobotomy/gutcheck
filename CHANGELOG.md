@@ -4,6 +4,15 @@ All notable changes to GutCheck. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Added
+
+- `aur-behind` (warn): a repo's `packaging/aur/*/PKGBUILD` package is older on the AUR than the repo's newest release. Each scan asks the AUR once for every repo, with a short timeout, and stays quiet when offline. The report step points at the repo's own `packaging/aur/README.md`; GutCheck never pushes to the AUR.
+- `pr-runs-awaiting-approval-<n>` (warn): workflow runs on an open PR that wait for a maintainer's approval, with a new `run-approve` action that is planned and previewed like every other.
+- `pr-superseded-<n>` now covers PRs that are not from Dependabot too: an open PR whose every file was changed again by a later merged PR that names a newer version. Its fix closes the PR.
+- `pr-green-draft-<n>` (info): a draft whose checks all pass and that merges cleanly, with a new `pr-ready-merge` action (mark it ready, then merge the scanned commit).
+- `release-pending` (info): entries under `## [Unreleased]` in the changelog that are not released yet. It replaces the older "commits since the last release" finding for that repo, so the two never both appear.
+- `agent-rule-conflict` (info): the repo's AGENTS.md or CLAUDE.md and your `~/.claude/CLAUDE.md` disagree on whether agents may release, tag or publish to the AUR. Only the two lines are quoted, cut short.
+
 ## [0.35.1] - 2026-12-11
 
 - **Settings page looks like uQ's own.** Every setting row has an icon, and "Open GutCheck" moves from the Last scan card's buttons into the page header. The page test stubs are the uq-pagetest 1.1.0 ones, whose SettingRow takes iconName.

@@ -46,23 +46,24 @@ module.exports = ({ fail, gh, needRemote, defaultBranch, localBranch, cleanText,
     };
   }
 
+  // draftOk: only for pr-ready-merge, whose plan marks the draft ready first.
+  function mergePlan(r, p, draftOk) {
+    const slug = needRemote(r);
+    const pr = (r.prs || []).find((x) => x.number === p.number) || fail('That PR was not in the last scan.');
+    if (pr.isDraft && !draftOk) fail('This PR is a draft. Mark it ready first.');
+    if (pr.mergeable === 'CONFLICTING') fail('This PR has merge conflicts.');
+    const flag = { squash: '--squash', merge: '--merge', rebase: '--rebase' }[p.method] || fail('Choose squash, merge or rebase.');
+    const args = ['pr', 'merge', String(pr.number), flag, '-R', slug];
+    if (p.deleteBranch) args.push('--delete-branch');
+    // Merge only the commit that was scanned and previewed: GitHub refuses if more was pushed since.
+    if (/^[0-9a-f]{40}$/.test(pr.headRefOid || '')) args.push('--match-head-commit', pr.headRefOid);
+    const failing = pr.statusCheckRollup === 'FAILURE';
+    const pending = pr.statusCheckRollup === 'PENDING';
+    return { risk: failing ? 'danger' : 'caution', title: `Merge PR #${pr.number} (${p.method})${p.deleteBranch ? ' and delete its branch' : ''}`, steps: [gh(args, r.path)], warnings: failing ? ['This PR has FAILING checks.'] : pending ? ['Its checks are still running.'] : [], note: pr.title };
+  }
+
   const actions = {
-  'pr-merge': {
-    plan(r, p) {
-      const slug = needRemote(r);
-      const pr = (r.prs || []).find((x) => x.number === p.number) || fail('That PR was not in the last scan.');
-      if (pr.isDraft) fail('This PR is a draft. Mark it ready first.');
-      if (pr.mergeable === 'CONFLICTING') fail('This PR has merge conflicts.');
-      const flag = { squash: '--squash', merge: '--merge', rebase: '--rebase' }[p.method] || fail('Choose squash, merge or rebase.');
-      const args = ['pr', 'merge', String(pr.number), flag, '-R', slug];
-      if (p.deleteBranch) args.push('--delete-branch');
-      // Merge only the commit that was scanned and previewed: GitHub refuses if more was pushed since.
-      if (/^[0-9a-f]{40}$/.test(pr.headRefOid || '')) args.push('--match-head-commit', pr.headRefOid);
-      const failing = pr.statusCheckRollup === 'FAILURE';
-      const pending = pr.statusCheckRollup === 'PENDING';
-      return { risk: failing ? 'danger' : 'caution', title: `Merge PR #${pr.number} (${p.method})${p.deleteBranch ? ' and delete its branch' : ''}`, steps: [gh(args, r.path)], warnings: failing ? ['This PR has FAILING checks.'] : pending ? ['Its checks are still running.'] : [], note: pr.title };
-    },
-  },
+  'pr-merge': { plan: (r, p) => mergePlan(r, p, false) },
 
   'pr-close': {
     plan(r, p) {
@@ -84,6 +85,35 @@ module.exports = ({ fail, gh, needRemote, defaultBranch, localBranch, cleanText,
       const pr = (r.prs || []).find((x) => x.number === p.number) || fail('That PR was not in the last scan.');
       if (!pr.isDraft) fail('This PR is not a draft.');
       return { risk: 'safe', title: `Mark PR #${pr.number} ready for review`, steps: [gh(['pr', 'ready', String(pr.number), '-R', slug], r.path)], note: pr.title };
+    },
+  },
+
+  // A green draft: mark it ready, then merge exactly the commit that was scanned (pr-ready + pr-merge).
+  'pr-ready-merge': {
+    plan(r, p) {
+      const pr = (r.prs || []).find((x) => x.number === p.number) || fail('That PR was not in the last scan.');
+      if (!pr.isDraft) fail('This PR is not a draft. Use Merge instead.');
+      const ready = actions['pr-ready'].plan(r, p);
+      const merge = mergePlan(r, { number: pr.number, method: p.method || 'squash', deleteBranch: p.deleteBranch !== false }, true);
+      return { ...merge, title: `Mark PR #${pr.number} ready and merge it (${p.method || 'squash'})`, steps: [...ready.steps, ...merge.steps], undo: null };
+    },
+  },
+
+  // Workflow runs GitHub holds for approval (a first-time contributor's fork PR): approve each run the
+  // scan saw on the PR's head commit. Approving runs the contributor's code in CI.
+  'run-approve': {
+    plan(r, p) {
+      const slug = needRemote(r);
+      const pr = (r.prs || []).find((x) => x.number === p.number) || fail('That PR was not in the last scan.');
+      const runs = (pr.awaitingRuns || []).filter((x) => Number.isSafeInteger(x.id));
+      if (!runs.length) fail('No workflow runs of this PR were awaiting approval in the last scan.');
+      return {
+        risk: 'caution',
+        title: `Approve ${runs.length} workflow run${runs.length > 1 ? 's' : ''} of PR #${pr.number}`,
+        steps: runs.map((x) => gh(['api', '-X', 'POST', `repos/${slug}/actions/runs/${x.id}/approve`], r.path)),
+        warnings: ['The workflows run on the contributor\'s code. Read the PR\'s changes, workflow files included, before approving.'],
+        note: `${pr.title}: ${runs.map((x) => x.name).join(', ')}`,
+      };
     },
   },
 
