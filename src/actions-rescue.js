@@ -54,7 +54,9 @@ module.exports = ({ fail, nothing }) => ({
       const ls = await ctx.safeGit(['ls-files', '-o', '--exclude-standard', '-z'], r.path, { maxBuffer: LS_MAX_BUFFER });
       // A rescue that silently saved no untracked files would be worse than none.
       if (!ls.ok) fail(`Could not list the untracked files, so a rescue would miss them: ${printable(String(ls.stderr || '').trim().split('\n').pop().slice(0, 200))}`);
-      const others = ls.stdout.split('\0').filter(Boolean);
+      // A clean nested clone (scanner: git.nestedClones) is not local work: its remote already has it.
+      const clones = new Set(((r.git && r.git.nestedClones) || []).map((n) => n.rel + '/'));
+      const others = ls.stdout.split('\0').filter((f) => f && !clones.has(f));
       if (!hasCommits && !others.length) nothing('Nothing to save: the repo has no commits and no untracked files.');
 
       // Untracked files: keep regular files that are not secrets and not too large.

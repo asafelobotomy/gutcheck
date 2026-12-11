@@ -31,13 +31,13 @@ fragment F on Repository {
   rulesets(first: 20, includeParents: true) { nodes { enforcement target conditions { refName { include exclude } } } }
   issues(states: OPEN) { totalCount }
   licenseInfo { key }
-  defaultBranchRef { name branchProtectionRule { id } }
+  defaultBranchRef { name branchProtectionRule { id } target { ... on Commit { statusCheckRollup { contexts(first: 30) { nodes { ... on CheckRun { name conclusion } ... on StatusContext { context state } } } } } } }
   vulnerabilityAlerts(first: 100, states: OPEN) { totalCount nodes { vulnerableManifestPath securityVulnerability { severity package { name ecosystem } firstPatchedVersion { identifier } } } }
   pullRequests(states: OPEN, first: 100, orderBy: { field: UPDATED_AT, direction: DESC }) {
     totalCount
     nodes {
       number title body url isDraft updatedAt mergeable reviewDecision headRefName headRefOid
-      commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
+      commits(last: 1) { nodes { commit { statusCheckRollup { state contexts(first: 30) { nodes { ... on CheckRun { name conclusion } ... on StatusContext { context state } } } } } } }
     }
   }
 }`;
@@ -68,6 +68,13 @@ function rollup(state) {
   if (state === 'FAILURE' || state === 'ERROR') return 'FAILURE';
   if (state === 'SUCCESS') return 'SUCCESS';
   return 'PENDING';
+}
+
+// Names of the failing checks in a commit's status rollup (check runs and commit statuses).
+const BAD_CHECK = new Set(['FAILURE', 'ERROR', 'TIMED_OUT', 'STARTUP_FAILURE']);
+function failingChecks(roll) {
+  const nodes = (roll && roll.contexts && roll.contexts.nodes) || [];
+  return [...new Set(nodes.filter((c) => c && BAD_CHECK.has(c.conclusion || c.state)).map((c) => c.name || c.context).filter(Boolean))];
 }
 
 // Ruleset ref patterns are fnmatch-style: `*` stops at "/", `**` crosses it, `?` is one character.
@@ -108,6 +115,8 @@ function toSnapshot(ref, n) {
       isPublic: !n.isPrivate,
       archived: n.isArchived,
       defaultBranch: n.defaultBranchRef && n.defaultBranchRef.name,
+      // Checks failing on the default branch's latest commit: a PR failing the same one did not cause it.
+      defaultFailing: failingChecks(n.defaultBranchRef && n.defaultBranchRef.target && n.defaultBranchRef.target.statusCheckRollup),
       pushedAt: n.pushedAt,
       openIssues: n.issues ? n.issues.totalCount : 0,
       licenseOnGitHub: n.licenseInfo && n.licenseInfo.key,
@@ -131,6 +140,7 @@ function toSnapshot(ref, n) {
       // Only the packages a Dependabot PR bumps are kept from its body, never the body itself.
       updates: /^dependabot\//.test(p.headRefName || '') ? parseUpdates(p.title, p.body) : [],
       statusCheckRollup: rollup(p.commits && p.commits.nodes[0] && p.commits.nodes[0].commit.statusCheckRollup && p.commits.nodes[0].commit.statusCheckRollup.state),
+      failingChecks: failingChecks(p.commits && p.commits.nodes[0] && p.commits.nodes[0].commit.statusCheckRollup),
     })),
     // Only admins can see protection rules; for everyone else "no rule visible" means unknown, not unprotected.
     // Rulesets count too (GitHub stacks them with classic protection).
@@ -353,4 +363,4 @@ async function fetchActionsSettings(ref, opts = {}) {
   return val;
 }
 
-module.exports = { noteCall, fetchTagRulesets, fetchActionsSettings, fetchRepos, fetchFailedRuns, fetchSecurity, fetchAlerts, protectionAvailable, refreshRate, getRate, rulesetCovers, refMatches };
+module.exports = { noteCall, fetchTagRulesets, fetchActionsSettings, fetchRepos, fetchFailedRuns, fetchSecurity, fetchAlerts, protectionAvailable, refreshRate, getRate, rulesetCovers, refMatches, failingChecks, toSnapshot };
