@@ -31,6 +31,22 @@ const KB = 1024;
 const SECTION_MIN = 1.5 * KB; // smaller sections stay in the core file
 const quote = (a) => (/^[A-Za-z0-9_@%+=:,./-]+$/.test(a) ? a : `'${a.replace(/'/g, "'\\''")}'`);
 const cmd = (c, args, cwd, extra = {}) => ({ kind: 'cmd', cmd: c, args, cwd, display: `${path.basename(c)} ${args.map(quote).join(' ')}`, ...extra });
+// Claude Code refuses every plugin command while its user settings file is not valid JSON. Say so at
+// plan time, with where the error is (never the file's text), instead of letting the step fail.
+function userSettingsProblem(home, env = process.env) {
+  const dir = env.CLAUDE_CONFIG_DIR || path.join(home, '.claude');
+  const file = path.join(dir, 'settings.json');
+  let text;
+  try { text = fs.readFileSync(file, 'utf8'); } catch { return null; } // missing: Claude Code creates it
+  if (!text.trim()) return null;
+  try { JSON.parse(text); return null; } catch (e) {
+    const shown = file.startsWith(home + path.sep) ? `~${file.slice(home.length)}` : file;
+    const m = /position (\d+)/.exec(String(e && e.message));
+    let where = '';
+    if (m) { const before = text.slice(0, Number(m[1])).split('\n'); where = ` (line ${before.length}, column ${before[before.length - 1].length + 1})`; }
+    return `${shown} is not valid JSON${where}, so Claude Code will not change plugins. Fix the file (often a missing or extra comma), then plan this again.`;
+  }
+}
 const onPath = (bin, env = process.env) => (env.PATH || '').split(path.delimiter).some((d) => { try { fs.accessSync(path.join(d, bin), fs.constants.X_OK); return true; } catch { return false; } });
 
 // ---------------------------------------------------------------- permissions-prune
@@ -163,6 +179,8 @@ function planLsp(r, p, ctx) {
   // Installs run from the home folder: a repo's .npmrc, nuget.config or Gemfile must not pick the registry.
   if (!l.installed || !l.enabled) {
     if (!bin) fail('Claude Code was not found (not on PATH, nor bundled with Claude Desktop).');
+    const bad = userSettingsProblem(home, env);
+    if (bad) fail(bad);
     const id = `${name}@${lspMarketplace(home, name)}`;
     steps.push(cmd(bin, ['plugin', l.installed ? 'enable' : 'install', id, '--scope', 'user'], home));
   }
@@ -174,12 +192,13 @@ function planLsp(r, p, ctx) {
   }
   if (!steps.length) fail(notes[0] || 'Nothing to set up.');
   // Installing as root, or for every user, changes the machine, not just this repo: type the repo name.
-  return { risk: steps.some((s) => s.system) ? 'danger' : 'caution', title: `Set up ${name} for Claude Code`, steps, note: [...notes, 'Installing runs the package manager\'s own scripts. Claude Code picks the plugin up in new sessions.', steps.some((s) => s.cmd === 'run0') ? 'run0 asks for your password in a system dialog.' : ''].filter(Boolean).join(' ') };
+  // outsideRepo: it changes only the machine, so a failure here does not stop this repo's other changes.
+  return { risk: steps.some((s) => s.system) ? 'danger' : 'caution', title: `Set up ${name} for Claude Code`, steps, outsideRepo: true, note: [...notes, 'Installing runs the package manager\'s own scripts. Claude Code picks the plugin up in new sessions.', steps.some((s) => s.cmd === 'run0') ? 'run0 asks for your password in a system dialog.' : ''].filter(Boolean).join(' ') };
 }
 
 module.exports = {
   'permissions-prune': { plan: planPrune },
   'split-instructions': { plan: planSplit },
   'lsp-setup': { plan: planLsp },
-  split, SERVER_INSTALL, PlanError,
+  split, SERVER_INSTALL, PlanError, userSettingsProblem,
 };

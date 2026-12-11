@@ -82,3 +82,15 @@ test('app: the footer bar hides when applying throws', async () => {
   assert.equal(await t.w.__run, 'threw');
   assert.equal(t.$('#applybar').hidden, true);
 });
+
+test('app: the results dialog names each change, and a skipped one says skipped', async () => {
+  const t = await boot();
+  t.run(`showResults([
+    { ok: false, repoName: 'uq', title: 'Set up rust-analyzer-lsp for Claude Code', results: [{ ok: false, text: 'claude plugin enable x' }] },
+    { ok: false, skipped: true, repoName: 'uq', title: 'Commit the lockfile', error: 'Skipped: an earlier change to this repo failed, so the rest did not run.' },
+  ])`);
+  await tick();
+  const heads = t.$$('.modal .phead').map((x) => x.textContent);
+  assert.match(heads[0], /uq.*Set up rust-analyzer-lsp.*failed/);
+  assert.match(heads[1], /uq.*Commit the lockfile.*skipped/);
+});
