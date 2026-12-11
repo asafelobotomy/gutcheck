@@ -4,6 +4,8 @@ All notable changes to GutCheck. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+## [0.36.0] - 2026-12-11
+
 ### Added
 
 - `gutcheck fix --all <finding|action> [key=value...]`: the same fix in every repo that has that finding (an action: every repo), in one preview. Repos where it cannot apply stay in the list as skipped, with the reason (no admin permission, code scanning on a private repo without Advanced Security, already on, no GitHub remote); dangerous fixes and fixes that run a repo's own code are never planned in bulk. `--yes` runs it repo by repo with a result for each, and one failure does not stop the rest. Agents get the same with `gutcheck_plan` `{ all: true, finding }` (still read-only unless `--allow-actions`), and the Workspace overview has **Fix in all N repos…** on a finding group, reviewed in the usual dialog.
@@ -559,7 +561,8 @@ All notable changes to GutCheck. The format follows [Keep a Changelog](https://k
 
 - First release: health checks for every git repo in a folder.
 
-[Unreleased]: https://github.com/asafelobotomy/gutcheck/compare/v0.35.1...HEAD
+[Unreleased]: https://github.com/asafelobotomy/gutcheck/compare/v0.36.0...HEAD
+[0.36.0]: https://github.com/asafelobotomy/gutcheck/compare/v0.35.1...v0.36.0
 [0.35.1]: https://github.com/asafelobotomy/gutcheck/compare/v0.35.0...v0.35.1
 [0.35.0]: https://github.com/asafelobotomy/gutcheck/compare/v0.34.0...v0.35.0
 [0.34.0]: https://github.com/asafelobotomy/gutcheck/compare/v0.33.0...v0.34.0
