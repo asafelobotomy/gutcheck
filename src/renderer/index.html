@@ -14,6 +14,7 @@
     <div class="wsbar" role="group" aria-label="Workspace to scan">
       <input id="root" type="text" placeholder="Workspace folder, e.g. ~/Projects" aria-label="Workspace folder" spellcheck="false" />
       <button id="browse">Browse…</button>
+      <button id="addroot" title="Scan the repos of another folder too, with this workspace">+ Folder</button>
       <label class="toggle" title="Also runs npm outdated per repo (slower)"><input id="deep" type="checkbox" /> Deep scan</label>
       <button id="scan" class="primary">Scan</button>
     </div>
@@ -24,6 +25,7 @@
       <button id="background" title="AI agents, launch on start up and system tray">Settings</button>
     </div>
   </header>
+  <div id="extraroots" class="extraroots chips" aria-label="More workspace folders" hidden></div>
   <div id="progress" role="progressbar" aria-label="Scan progress" aria-valuemin="0" aria-valuemax="100" hidden><div id="bar"></div><span id="ptext"></span></div>
   <div id="rofence" class="rofence" hidden>Read-only mode: GutCheck reads and reports, and every button that changes something is turned off.</div>
   <section id="stats" aria-label="Workspace totals"></section>
@@ -84,6 +86,7 @@
   <script src="usage-view.js"></script>
   <script src="remote-view.js"></script>
   <script src="github-view.js"></script>
+  <script src="roots-view.js"></script>
   <script type="module" src="uq-theme.mjs"></script>
 </body>
 </html>

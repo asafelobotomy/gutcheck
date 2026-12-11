@@ -7,8 +7,11 @@ const github = require('./github');
 const { listRemote, selectUncloned } = require('./remote-list');
 const { scanRemote, ensureEmptyRepo } = require('./remote-scan');
 const { fetchRemoteData } = require('./remote-branches');
+const { freeShare } = require('./disk-space');
 
 const GB = 1024 ** 3;
+// No new copies while the disk holding the cache is this full (under 10% free).
+const LOW_DISK = 0.10;
 const key = (r) => `${r.owner}/${r.name}`;
 const idle = (o = {}) => ({ ran: false, error: null, included: 0, excluded: [], cloned: 0, cacheBytes: 0, ...o });
 
@@ -23,7 +26,8 @@ async function pool(items, limit, fn) {
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, async () => { while (queue.length) await fn(queue.shift()); }));
 }
 
-// One repo: clone or refresh its copy (unless too large), then scan. ctx: { settings, cache, emptyDir(), ghRes, policy, keep }
+// One repo: clone or refresh its copy (unless too large, or the disk is nearly full), then scan.
+// ctx: { settings, cache, emptyDir(), ghRes, policy, keep, freeShare? }
 async function scanOne(l, ctx) {
   const { settings, cache } = ctx;
   const base = { ghRes: ctx.ghRes, policy: ctx.policy };
@@ -31,6 +35,10 @@ async function scanOne(l, ctx) {
   cache.evictFor(l.diskKB * 1024, settings.cacheMaxGB * GB, ctx.keep);
   // Still no room (everything left is in this scan): a new copy would push the cache past its limit.
   if (cache.has && !cache.has(l) && cache.sizeBytes() + l.diskKB * 1024 > settings.cacheMaxGB * GB) return { res: await scanRemote(l, { ...base, emptyDir: await ctx.emptyDir(), reason: 'cache-full' }), fetched: false };
+  if (cache.has && !cache.has(l)) {
+    const share = (ctx.freeShare || freeShare)(cache.root);
+    if (share != null && share < LOW_DISK) return { res: await scanRemote(l, { ...base, emptyDir: await ctx.emptyDir(), reason: 'disk-low' }), fetched: false };
+  }
   const s = await cache.sync(l);
   if (!s.ok) return { res: await scanRemote(l, { ...base, emptyDir: await ctx.emptyDir(), reason: `clone-failed: ${s.error}` }), fetched: false };
   return { res: await scanRemote(l, { ...base, cacheDir: s.dir }), fetched: !!s.fetched };
@@ -73,4 +81,4 @@ async function refreshRemote(l, { settings, cache, policy, fetch = fetchRemoteDa
   return (await scanOne(l, { settings, cache, emptyDir, ghRes: ghMap.get(key(l)) || null, policy, keep: new Set([key(l)]) })).res;
 }
 
-module.exports = { runRemoteStage, refreshRemote, scanOne };
+module.exports = { runRemoteStage, refreshRemote, scanOne, LOW_DISK };

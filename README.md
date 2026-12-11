@@ -323,6 +323,19 @@ The tray icon toggles the window on click and has Show and Quit. Only one copy r
 
 On the [uQ](https://github.com/asafelobotomy/uq) desktop the window follows uQ's theme, dark or light, and changes with it. The main process reads `~/.local/state/uq/theme/tokens.json` (or under `$XDG_STATE_HOME`) and watches that folder; the window applies the colours and font only after checking every value, so a broken file cannot inject CSS. Elsewhere, or if the file is missing or broken, GutCheck keeps its own colours. GutCheck only reads that file.
 
+## uQ desktop
+
+On [uQ](https://github.com/asafelobotomy/uq) GutCheck is optional, and on by default with Bindle's Developer profile.
+
+- **Bar icon:** `gutcheck-bin` adds a GutCheck icon to uQ's Status island. A dot means something needs you: red for errors, amber for warnings or work that exists only on this machine. Click it for the worst findings, Scan now and Open GutCheck. It reads the last scan (`gutcheck status --json`), never GitHub.
+- **Scheduled scans without the window:** `gutcheck setup --uq` sets the workspace folder (`~/Projects` unless one is set), turns GutCheck's own tray icon off and starts a systemd user timer (`gutcheck-scan.timer`, hourly; `--hours 3`, `--off`) that runs `gutcheck new --notify` at idle priority.
+- **Settings page:** uQ Settings › Apps › GutCheck shows the last scan, turns scheduled scans on or off, sets how often, and changes the workspace folder (`gutcheck setup --uq --show --json` reads them).
+- **uQportal Git submenu:** with uQportal 0.19.0 or later, right-click a repo folder (or the empty space inside one) for Git › Fetch, Pull, Push, Switch to, Merge and more. Safe steps run at once; anything else shows the plan first (`/usr/share/uqportal/menus/gutcheck.menu`).
+- **Dolphin:** right-click a repo folder for Git › Fetch, Pull, Push or Open in GutCheck (`gutcheck quick`, with a notification). Anything that needs a preview goes to GutCheck or uQportal.
+- **More folders:** repos in up to ten more folders can join each scan of the workspace (+ Folder in the window, `gutcheck setup --uq --add-workspace <folder>`, or uQ Settings › GutCheck).
+- **oysterAV and crumBS:** a repo cloned from the Git menu is checked with oysterAV's quick scan when oysterAV is installed; under uQ the copies of uncloned repos are limited to 2 GB, pause while the disk has under 10% free, and crumBS lists them as a developer cache.
+- **For file managers:** `gutcheck menu <folder> --json` gives a folder's git state and the Git menu entries that fit it; `gutcheck plan <folder> '{"type":"push"}' --json` previews one, and `gutcheck apply <token>` runs exactly that preview within 5 minutes, or refuses when anything changed. Clone into any folder with `{"type":"clone","repo":"owner/name"}` (add `"fork": true` to fork first).
+
 ## Install
 
 Download the AppImage from the [latest release](../../releases/latest), then:

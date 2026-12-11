@@ -320,3 +320,5 @@ button.icon { padding: 5px 7px; } button.sm.icon { padding: 4px 6px; } button.ic
 .vit .icnt { font-size: 12px; color: var(--muted); } .vit .icnt.b-warn { color: var(--warn); }
 .badge .ic { width: 11px; height: 11px; vertical-align: -1px; margin-right: 2px; }
 #auth .ic { width: 13px; height: 13px; }
+
+.extraroots { margin: 0 16px 6px; } .extraroots button.x { background: none; border: 0; padding: 0 2px; color: inherit; cursor: pointer; font-size: 13px; line-height: 1; }
