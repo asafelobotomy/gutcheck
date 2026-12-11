@@ -16,9 +16,9 @@ GutCheck is an Electron app (plus a CLI and an MCP server) that checks the healt
 - `src/main.js`: Electron wiring only (IPC, window, tray). `src/entry.js` picks app, `--cli` or `--mcp`.
 - `src/service.js`, `src/engine.js`: the logic behind the IPC handlers and the headless CLI/MCP, with dependencies injected so it runs without Electron. `src/workspace-scan.js` is the one workspace scan all three use (it owns the `known` map).
 - Checks: `scanner.js` collects, `checks.js` and `checks-hygiene.js` turn it into findings, `report.js` and `report-fixes.js` write the "Copy for LLM" plan.
-- Upkeep checks: `dep-automation.js` (Dependabot grouping, auto-merge), `release.js` (tags vs manifest, changelog).
+- Upkeep checks: `dep-automation.js` (Dependabot grouping, auto-merge), `release.js` (tags vs manifest, changelog, Unreleased entries), `aur.js` (packaging/aur packages against the AUR, one request per scan), `pr-extra.js` (runs awaiting approval, PRs a later merge overtook).
 - The user's rules: `policy.js` (ignores with reasons, baseline drift), `schedule.js` (new-since-last-scan, scheduled scans). Report steps for these are in `report-upkeep.js`.
-- AI agent context: `agent-context.js` (instruction size, LSP plugins, permission rules; redacted), `actions-agent.js` (split, prune, LSP set-up), `agent-tidy.js` (stale config files and machine-level fixes), `agent-usage.js` (the opt-in usage and health check).
+- AI agent context: `agent-context.js` (instruction size, LSP plugins, permission rules; redacted; `agent-rules.js` compares release rules with ~/.claude/CLAUDE.md), `actions-agent.js` (split, prune, LSP set-up), `agent-tidy.js` (stale config files and machine-level fixes), `agent-usage.js` (the opt-in usage and health check).
 - Fix safety: `git-safety.js` (plan-time checks on a repo's own git config: network programs and settings, hooks, partial clones, unfinished operations) and `text-safe.js` (names left out of report commands).
 - Local-only work: `local-only.js` (what exists on no remote), `actions-rescue.js` (the rescue copy).
 - Secrets backup: `secrets.js` (find), `secret-status.js` (the record), `secrets-ctl.js`, `secrets-io.js` and `vault-adapters.js` (plan and save to a password manager), `secrets-glue.js` (IPC).

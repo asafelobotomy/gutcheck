@@ -13,6 +13,7 @@ const { checkRuntimeEol } = require('./runtime-eol');
 const { checkDrift } = require('./manifest-drift');
 const { checkGitState } = require('./checks-gitstate');
 const { checkRepoRules } = require('./repo-rules');
+const { checkAur } = require('./aur');
 
 const { STALE_BRANCH_DAYS } = require('./renderer/metrics'); // one value for findings and the dashboard
 
@@ -55,6 +56,17 @@ function checkPRs(s) {
       out.push({ id: 'pr-superseded-' + pr.number, category: 'PRs', severity: 'info', title: `PR #${pr.number} is superseded`, detail: `${pr.title}. The default branch already has ${pr.superseded.map((u) => `${u.name} ${u.have}`).join(', ')}, so this Dependabot PR is no longer needed.`, url: pr.url, fix: { type: 'pr-close', label: 'Close…', number: pr.number } });
       continue;
     }
+    // A PR a later merged PR has overtaken: same files changed again, and a newer version in its title (pr-extra.js).
+    if (pr.supersededBy) {
+      const b = pr.supersededBy;
+      out.push({ id: 'pr-superseded-' + pr.number, category: 'PRs', severity: 'info', title: `PR #${pr.number} is superseded by #${b.number}`, detail: `${pr.title}. #${b.number} (${b.title}) was merged after it, changes every file it changes, and names ${b.version}, newer than its ${b.from}.`, url: pr.url, fix: { type: 'pr-close', label: 'Close…', number: pr.number } });
+      continue;
+    }
+    // Workflow runs on the PR's head commit that GitHub holds until a maintainer approves them.
+    if (pr.awaitingRuns && pr.awaitingRuns.length)
+      out.push({ id: 'pr-runs-awaiting-approval-' + pr.number, category: 'PRs', severity: 'warn', title: `PR #${pr.number}: ${pr.awaitingRuns.length} workflow run${pr.awaitingRuns.length > 1 ? 's' : ''} awaiting approval`, detail: `${pr.title}. ${pr.awaitingRuns.map((x) => x.name).join(', ')} will not run until someone with write access approves ${pr.awaitingRuns.length > 1 ? 'them' : 'it'}. Read the PR's changes first: approving runs its workflows on the contributor's code.`, url: pr.url, fix: { type: 'run-approve', label: 'Approve runs…', number: pr.number } });
+    if (pr.isDraft && pr.statusCheckRollup === 'SUCCESS' && pr.mergeable === 'MERGEABLE')
+      out.push({ id: 'pr-green-draft-' + pr.number, category: 'PRs', severity: 'info', title: `Draft PR #${pr.number} is green and mergeable`, detail: `${pr.title}. Every check passed. If it is finished, mark it ready and merge it.`, url: pr.url, fix: { type: 'pr-ready-merge', label: 'Ready and merge…', number: pr.number } });
     if (pr.mergeable === 'CONFLICTING')
       out.push({ id: 'pr-conflict-' + pr.number, category: 'PRs', severity: 'error', title: `PR #${pr.number} has merge conflicts`, detail: pr.title, url: pr.url });
     if (pr.statusCheckRollup === 'FAILURE') {
@@ -204,7 +216,7 @@ const onGitHub = (fs) => fs.map((f) => ({ ...f, scope: 'github' }));
 function evaluate(snapshot) {
   const deps = checkDeps(snapshot).map((f) => (GITHUB_DEP_IDS.has(f.id) ? { ...f, scope: 'github' } : f));
   return score([...onGitHub(checkCI(snapshot)), ...onGitHub(checkPRs(snapshot)), ...checkBranches(snapshot), ...checkFiles(snapshot), ...deps, ...checkDepAutomation(snapshot), ...onGitHub(checkRepoSettings(snapshot)),
-    ...checkWorkflows(snapshot), ...checkWorkflowAudits(snapshot), ...checkGitHygiene(snapshot), ...checkProject(snapshot), ...checkRelease(snapshot), ...checkRuntimeEol(snapshot), ...checkDrift(snapshot), ...onGitHub(checkSecurityFeatures(snapshot)), ...onGitHub(checkRepoRules(snapshot)), ...checkAgents(snapshot), ...checkGitState(snapshot), ...checkLocalOnly(snapshot), ...checkNestedClones(snapshot)]);
+    ...checkWorkflows(snapshot), ...checkWorkflowAudits(snapshot), ...checkGitHygiene(snapshot), ...checkProject(snapshot), ...checkRelease(snapshot), ...checkAur(snapshot), ...checkRuntimeEol(snapshot), ...checkDrift(snapshot), ...onGitHub(checkSecurityFeatures(snapshot)), ...onGitHub(checkRepoRules(snapshot)), ...checkAgents(snapshot), ...checkGitState(snapshot), ...checkLocalOnly(snapshot), ...checkNestedClones(snapshot)]);
 }
 
 module.exports = { STALE_PR_DAYS, STALE_BRANCH_DAYS, staleBranches, evaluate, score, checkPRs, checkFiles, checkDeps, checkRepoSettings };

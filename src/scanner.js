@@ -15,6 +15,8 @@ const { collectLocalOnly, nestedClones } = require('./local-only');
 const gh = require('./github');
 const { scanAgents } = require('./agents');
 const { lockVersions, superseded } = require('./dependabot-prs');
+const aur = require('./aur');
+const { enrichPrs } = require('./pr-extra');
 
 const SKIP = new Set(HEAVY_DIRS); // dot-folders are skipped separately
 
@@ -248,7 +250,7 @@ async function collectLocal(dir, opts) {
     branch: g.branch, noRemote: !rawOrigin, upstreamGone: !!hygiene.currentGone, stashes: hygiene.stashes,
     uncommitted: g.dirty - g.untracked, untracked: g.untracked, detachedOnly: (gitState.detached && gitState.detached.unreferenced) || 0,
   });
-  return { dir, ref, originUrl, files, hasWorkflows, git: g, gitState, localOnly, deps, hygiene, agents, release, drift, runtimes: collectRuntimes(dir), depAutomation: auditDepAutomation(dir), repoPolicy: repoPolicy(dir) };
+  return { dir, ref, originUrl, files, hasWorkflows, git: g, gitState, localOnly, deps, hygiene, agents, release, drift, runtimes: collectRuntimes(dir), depAutomation: auditDepAutomation(dir), repoPolicy: repoPolicy(dir), aur: aur.collectAur(dir) };
 }
 
 const EMPTY_GH = () => ({ remote: null, prs: [], ci: { failed: [], error: null }, protection: null, alerts: [] });
@@ -271,6 +273,8 @@ async function finish(local, ghRes, opts) {
       if ((remote.alertsTotal || 0) > (remote.alerts || []).length) { const all = await gh.fetchAlerts(ref); if (all && all.length) remote.alerts = all; }
       // A private repo on a free plan cannot have branch protection at all: do not ask for what cannot be done.
       if (remote.protection === false && !remote.remote.isPublic) remote.remote.protectionUnavailable = !(await gh.protectionAvailable(ref));
+      // Runs awaiting approval and PRs a later merge overtook; a linked worktree leaves PRs to its main checkout.
+      if (!(opts.worktreeOf && opts.worktreeOf.get(dir))) await enrichPrs(ref, remote, { hasWorkflows: local.hasWorkflows });
     } else {
       remote.remote = { owner: ref.owner, name: ref.name, url: `https://github.com/${ref.owner}/${ref.name}`, isPublic: false, unreachable: true, description: 'unknown', defaultBranch: null };
       remote.ci.error = ghRes ? ghRes.error : 'GitHub data unavailable';
@@ -284,7 +288,7 @@ async function finish(local, ghRes, opts) {
   const g = local.git;
   const base = (remote.remote && remote.remote.defaultBranch) || (g.branches.some((b) => b.name === 'main') ? 'main' : g.branches.some((b) => b.name === 'master') ? 'master' : null);
   g.mergedBranches = (await mergedInto(dir, base, g)).filter((b) => !(g.worktreeBranches || []).includes(b));
-  const snapshot = { path: dir, name: path.basename(dir), originUrl: local.originUrl, git: g, gitState: local.gitState, localOnly: local.localOnly, files: local.files, deps: local.deps, hasWorkflows: local.hasWorkflows, hygiene: local.hygiene, agents: local.agents, release: local.release, drift: local.drift, runtimes: local.runtimes, depAutomation: local.depAutomation, repoPolicy: local.repoPolicy, scannedAt: new Date().toISOString(), ...remote };
+  const snapshot = { path: dir, name: path.basename(dir), originUrl: local.originUrl, git: g, gitState: local.gitState, localOnly: local.localOnly, files: local.files, deps: local.deps, hasWorkflows: local.hasWorkflows, hygiene: local.hygiene, agents: local.agents, release: local.release, drift: local.drift, runtimes: local.runtimes, depAutomation: local.depAutomation, repoPolicy: local.repoPolicy, aur: aur.joinAur(local.aur, opts.aurVersions), scannedAt: new Date().toISOString(), ...remote };
   // opts.policy: () => { ignores, baseline } from the data folder (the user's ignores and baseline).
   // opts.omit(id): findings that do not apply to this result; opts.extra: findings the caller adds
   // (both from remote-scan.js, for repos that are not cloned in the workspace).
@@ -309,7 +313,8 @@ async function pool(items, limit, fn) {
 async function scanRepo(dir, opts = {}) {
   const local = await collectLocal(dir, opts);
   const res = local.ref ? (await gh.fetchRepos([local.ref], { force: true })).get(`${local.ref.owner}/${local.ref.name}`) : null;
-  return finish(local, res, { ...opts, force: true });
+  const aurVersions = local.aur ? await aur.fetchVersions(aur.aurNames(local.aur), { force: true }) : null;
+  return finish(local, res, { ...opts, force: true, aurVersions });
 }
 
 // Scan many repos: local data first, then ONE batched GitHub query for all of them, then per-repo CI.
@@ -320,14 +325,15 @@ async function scanAll(dirs, opts = {}, onResult = () => {}) {
     try { locals.push(await collectLocal(d, opts)); } catch (e) { locals.push({ dir: d, error: e }); }
   });
   const ok = locals.filter((l) => !l.error);
-  const ghMap = await gh.fetchRepos(ok.filter((l) => l.ref).map((l) => l.ref));
+  // One GitHub query and one AUR request for every repo, both while the local data is ready.
+  const [ghMap, aurVersions] = await Promise.all([gh.fetchRepos(ok.filter((l) => l.ref).map((l) => l.ref)), aur.fetchVersions(ok.flatMap((l) => aur.aurNames(l.aur)))]);
   const results = [];
   let done = 0;
   const emit = (res) => { results.push(res); onResult(res, ++done, dirs.length); };
   for (const l of locals.filter((l) => l.error)) emit(failed(l.dir, l.error));
   await pool(ok, 3, async (l) => {
     try {
-      emit(await finish(l, l.ref ? ghMap.get(`${l.ref.owner}/${l.ref.name}`) : null, opts));
+      emit(await finish(l, l.ref ? ghMap.get(`${l.ref.owner}/${l.ref.name}`) : null, { ...opts, aurVersions }));
     } catch (e) {
       emit(failed(l.dir, e));
     }
