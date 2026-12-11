@@ -57,7 +57,8 @@ test('AUR: one request for every name, quietly null when offline, slow or answer
   assert.equal(await aur.fetchVersions(['x-bin'], { fetch: async () => ({ ok: true, json: async () => ({ type: 'error', error: 'x' }) }), force: true }), null);
   assert.equal(await aur.fetchVersions(['x-bin'], { fetch: async () => ({ ok: false }), force: true }), null);
   const slow = (url, { signal }) => new Promise((resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason)));
-  assert.equal(await aur.fetchVersions(['x-bin'], { fetch: slow, force: true, timeoutMs: 20 }), null);
+  const keep = setTimeout(() => {}, 5000); // AbortSignal.timeout's timer does not hold the event loop open by itself (a real fetch's socket does)
+  try { assert.equal(await aur.fetchVersions(['x-bin'], { fetch: slow, force: true, timeoutMs: 20 }), null); } finally { clearTimeout(keep); }
 });
 
 test('aur-behind: a warning when the AUR is behind the newest release, nothing when level, unpublished or unreachable', () => {
