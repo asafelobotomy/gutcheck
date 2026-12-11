@@ -82,6 +82,13 @@ SettingsPage {
         });
     }
 
+    headerItems: [
+        QQC2.Button {
+            text: "Open GutCheck"
+            onClicked: if (page.ctx) page.ctx.openApp("gutcheck.desktop")
+        }
+    ]
+
     banners: [
         ErrorCard {
             visible: page.readError !== ""
@@ -108,10 +115,6 @@ SettingsPage {
                     text: page.scanning ? "Scanning…" : "Scan now"
                     enabled: !page.scanning && page.ctx !== null
                     onClicked: page.scan()
-                },
-                QQC2.Button {
-                    text: "Open GutCheck"
-                    onClicked: if (page.ctx) page.ctx.openApp("gutcheck.desktop")
                 }
             ]
 
@@ -157,6 +160,7 @@ SettingsPage {
             SwitchRow {
                 settingId: "timer"
                 label: "Scan on a schedule"
+                iconName: "chronometer"
                 highlight: page.highlight
                 value: !!page.setup && page.setup.timer
                 enabled: page.setup !== null && !page.working
@@ -165,6 +169,7 @@ SettingsPage {
             SettingRow {
                 settingId: "hours"
                 label: "Scan every"
+                iconName: "view-refresh"
                 highlight: page.highlight
                 enabled: !!page.setup && page.setup.timer && !page.working
                 UqComboBox {
@@ -183,6 +188,7 @@ SettingsPage {
             SettingRow {
                 settingId: "workspace"
                 label: "Workspace folder"
+                iconName: "folder-development"
                 highlight: page.highlight
                 QQC2.TextField {
                     id: folder
@@ -202,6 +208,7 @@ SettingsPage {
             SettingRow {
                 settingId: "folders"
                 label: "More folders"
+                iconName: "folder-new"
                 highlight: page.highlight
                 QQC2.TextField {
                     id: more
