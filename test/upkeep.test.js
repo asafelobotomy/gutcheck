@@ -61,14 +61,22 @@ test('auto-merge workflows: ungated ones are flagged, ones that check the update
   } finally { rm(d); }
 });
 
+test('a Dependabot entry without a cooldown is an info finding, fixed by the same PR', () => {
+  const f = checkDepAutomation({ depAutomation: { dependabot: [{ eco: 'npm', dir: '/', groups: true, cooldown: false }, { eco: 'cargo', dir: '/', groups: true, cooldown: true }], renovate: false, autoMerge: [] }, prs: [] });
+  assert.deepEqual(f.map((x) => [x.id, x.severity, x.fix.type]), [['dependabot-no-cooldown', 'info', 'dependabot-groups']]);
+  assert.match(f[0].detail, /^npm \(\/\)/);
+  assert.equal(checkDepAutomation({ depAutomation: { dependabot: [{ eco: 'npm', dir: '/', groups: true, cooldown: true }], renovate: false, autoMerge: [] }, prs: [] }).length, 0);
+});
+
 test('ungrouped Dependabot is only a finding when its PRs actually pile up', () => {
   const depAutomation = { dependabot: [{ eco: 'npm', dir: '/', groups: false, cooldown: false }], renovate: false, autoMerge: [] };
   const pr = (n, extra = {}) => ({ number: n, headRefName: `dependabot/npm_and_yarn/p${n}`, ...extra });
-  assert.equal(checkDepAutomation({ depAutomation, prs: [1, 2, 3, 4].map((n) => pr(n)) }).length, 0, 'four open PRs is not noise');
-  assert.equal(checkDepAutomation({ depAutomation, prs: [1, 2, 3, 4, 5].map((n) => pr(n)) })[0].id, 'dependabot-ungrouped');
-  assert.equal(checkDepAutomation({ depAutomation, prs: [1, 2, 3, 4, 5].map((n) => pr(n, n > 1 ? { superseded: [{}] } : {})) }).length, 0, 'superseded PRs do not count');
+  const ungrouped = (s) => checkDepAutomation(s).filter((f) => f.id === 'dependabot-ungrouped'); // the cooldown finding is tested on its own
+  assert.equal(ungrouped({ depAutomation, prs: [1, 2, 3, 4].map((n) => pr(n)) }).length, 0, 'four open PRs is not noise');
+  assert.equal(ungrouped({ depAutomation, prs: [1, 2, 3, 4, 5].map((n) => pr(n)) })[0].id, 'dependabot-ungrouped');
+  assert.equal(ungrouped({ depAutomation, prs: [1, 2, 3, 4, 5].map((n) => pr(n, n > 1 ? { superseded: [{}] } : {})) }).length, 0, 'superseded PRs do not count');
   const grouped = { ...depAutomation, dependabot: [{ eco: 'npm', dir: '/', groups: true }, { eco: 'github-actions', dir: '/', groups: false }] };
-  assert.equal(checkDepAutomation({ depAutomation: grouped, prs: [1, 2, 3, 4, 5].map((n) => pr(n)) }).length, 0, 'github-actions without groups is fine');
+  assert.equal(ungrouped({ depAutomation: grouped, prs: [1, 2, 3, 4, 5].map((n) => pr(n)) }).length, 0, 'github-actions without groups is fine');
 });
 
 test('release health: unreleased work, a manifest behind its tag, an untagged bump, a stale changelog', async () => {

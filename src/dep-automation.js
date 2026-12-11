@@ -65,6 +65,9 @@ const OPEN_BOT_PRS_NOISY = 5; // this many open Dependabot PRs at once is the no
 // Dependabot branch names (dependabot/<this>/...) -> the package-ecosystem in dependabot.yml.
 const BRANCH_ECO = { npm_and_yarn: 'npm', go_modules: 'gomod', github_actions: 'github-actions', pip: 'pip', uv: 'uv', cargo: 'cargo', gradle: 'gradle', maven: 'maven', composer: 'composer', bundler: 'bundler', nuget: 'nuget' };
 
+// Both findings are fixed by one draft PR (actions-edit.js) that adds groups and a cooldown where missing.
+const GROUP_FIX = { type: 'dependabot-groups', label: 'Open a draft PR…' };
+
 function checkDepAutomation(s) {
   const a = s.depAutomation;
   if (!a) return [];
@@ -77,7 +80,10 @@ function checkDepAutomation(s) {
   const ecos = new Set(ungrouped.map((e) => e.eco));
   const bot = (s.prs || []).filter((p) => { const m = /^dependabot\/([^/]+)\//.exec(p.headRefName || ''); return m && ecos.has(BRANCH_ECO[m[1]] || m[1]) && !p.superseded; });
   if (bot.length >= OPEN_BOT_PRS_NOISY && ungrouped.length)
-    add('dependabot-ungrouped', 'warn', `${bot.length} open Dependabot PRs, updates not grouped`, `${ungrouped.map((e) => `${e.eco} (${e.dir})`).join(', ')} open one PR per package. Add a "groups" entry (for example minor and patch updates together) so routine updates arrive as one PR, and a "cooldown" so brand-new releases wait a few days.`);
+    add('dependabot-ungrouped', 'warn', `${bot.length} open Dependabot PRs, updates not grouped`, `${ungrouped.map((e) => `${e.eco} (${e.dir})`).join(', ')} open one PR per package. Add a "groups" entry (for example minor and patch updates together) so routine updates arrive as one PR, and a "cooldown" so brand-new releases wait a few days.`, { fix: GROUP_FIX });
+  // Without a cooldown, a release published minutes ago (a hijacked one included) is proposed at once.
+  const cold = (a.dependabot || []).filter((e) => !e.cooldown);
+  if (cold.length) add('dependabot-no-cooldown', 'info', `${cold.length === 1 ? 'A Dependabot entry has' : `${cold.length} Dependabot entries have`} no cooldown`, `${cold.map((e) => `${e.eco} (${e.dir})`).join(', ')} propose a new release as soon as it is published. A "cooldown" (for example default-days: 7) lets new releases age first, when hijacked ones are usually caught; security updates are never delayed.`, { fix: GROUP_FIX });
   return out;
 }
 

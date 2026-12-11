@@ -19,6 +19,8 @@
     'split-instructions': 4, 'permissions-prune': 5,
     'run-rerun': 7, 'run-approve': 7, 'pr-close': 8, 'pr-merge': 8, 'pr-ready-merge': 8, 'pr-create': 8, 'delete-remote': 9, 'repo-edit': 9, 'security-enable': 9, 'protect-branch': 10,
     'lsp-setup': 11, 'tests-run': 12, 'rescue-bundle': -1,
+    // Draft PRs built from origin's default branch, so after the push: they never touch the checkout.
+    'workflow-harden': 8, 'dependabot-groups': 8, 'changelog-from-tags': 8,
     // An archived repo refuses every other change on GitHub, so archiving comes after all of them.
     'repo-archive': 13,
   };
@@ -28,6 +30,15 @@
   // Files whose content is the owner's call (which licence, what the README says, who owns the code,
   // which CI): asked in the wizard, never added on their own. A licence starts on "leave it".
   const OWNER_FILES = { license: 1, readme: 0, codeowners: 0, 'ci-node': 0 };
+
+  const PARTS = { timeouts: 'job timeouts', concurrency: 'PR concurrency', 'persist-credentials': 'persist-credentials: false' };
+  const PR_WHAT = {
+    'workflow-harden': (f) => (f.parts || Object.keys(PARTS)).map((x) => PARTS[x] || x).join(', '),
+    'dependabot-groups': () => 'Dependabot groups and cooldown',
+    'changelog-from-tags': () => 'CHANGELOG.md drafted from tags',
+  };
+  // Several findings share one PR: their decisions merge into one (workflow-harden joins its parts).
+  const PR_FIXES = new Set(Object.keys(PR_WHAT));
 
   const leave = (label = 'Leave it for now') => ({ label, action: null });
   // A planned step that runs the repo's own code (its hooks or filter drivers: the plan's
@@ -61,6 +72,8 @@
       // Pushing is the usual fix; a rescue copy is offered but never picked for the owner.
       case 'rescue-bundle': return { ...base, pick: 1, choices: [{ label: 'Save a rescue copy outside the workspace (the repo is not changed)', action: fix }, leave('Skip')] };
       case 'repo-archive': return { ...base, pick: 1, choices: [{ label: 'Archive it (read-only on GitHub until you unarchive it)', action: fix }, leave('Leave it')] };
+      // A draft PR changes nothing on the default branch until the owner merges it.
+      case 'workflow-harden': case 'dependabot-groups': case 'changelog-from-tags': return { ...base, pick: 0, choices: [{ label: `Open a draft pull request with the change (${PR_WHAT[fix.type](fix)}; your checkout is not touched)`, action: fix }, leave('Skip')] };
       case 'tests-run': return { ...base, pick: 1, choices: [{ label: 'Run it (executes the project\'s code)', action: fix }, leave('Skip')] };
       default: return { ...base, pick: 0, choices: [{ label: fix.label || 'Do it', action: fix }, leave()] };
     }
@@ -87,6 +100,16 @@
       if (NOT_HERE[fix.type]) { skipped.push({ id: f.id, title: f.title, reason: NOT_HERE[fix.type] }); continue; }
       if (remote && !API_ACTIONS.has(fix.type)) { skipped.push({ id: f.id, title: f.title, reason: REMOTE_SKIP }); continue; }
       const auto = AUTO.has(fix.type) && !(fix.type === 'repo-edit' && fix.deleteBranchOnMerge !== true) && !(fix.type === 'add-file' && fix.template in OWNER_FILES);
+      const same = PR_FIXES.has(fix.type) && decisions.find((d) => d.choices[0].action && d.choices[0].action.type === fix.type);
+      if (same) {
+        const a = same.choices[0].action;
+        if (fix.type === 'workflow-harden') {
+          const parts = a.parts && fix.parts ? [...new Set([...a.parts, ...fix.parts])] : undefined;
+          same.choices[0] = decision(f, { ...a, parts }, remote).choices[0];
+        }
+        same.title += `; ${f.title}`;
+        continue;
+      }
       if (!auto) { decisions.push(decision(f, f.fix, remote)); continue; }
       const action = fix.type === 'add-file' ? { ...fix, commit: true } : fix; // each added file is its own commit
       const key = JSON.stringify(action);

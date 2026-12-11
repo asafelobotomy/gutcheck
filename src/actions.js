@@ -327,11 +327,11 @@ const ACTIONS = {
 const GH = require('./actions-github')({ fail, gh, needRemote, defaultBranch, localBranch, cleanText, readGit, readGh: (ctx, args) => ctx.run('gh', args, { cwd: os.homedir() }) });
 Object.assign(ACTIONS, GH.actions);
 
-// AI agent actions live in actions-agent.js; their plan errors read like this file's.
 Object.assign(ACTIONS, require('./actions-gitstate')({ fail, nothing, git, readGit }));
+// File edits as a draft pull request (workflows, Dependabot, changelog): actions-edit.js.
+Object.assign(ACTIONS, require('./actions-edit')({ fail, nothing, git, gh, needRemote, defaultBranch, readGit, cleanText, readGh: (ctx, args) => ctx.run('gh', args, { cwd: os.homedir() }) }).actions);
 
 Object.assign(ACTIONS, require('./actions-rescue')({ fail, nothing }));
-
 const AGENT = require('./actions-agent');
 for (const t of ['permissions-prune', 'split-instructions', 'lsp-setup']) ACTIONS[t] = AGENT[t];
 
