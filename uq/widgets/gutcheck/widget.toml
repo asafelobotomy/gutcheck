@@ -1,0 +1,34 @@
+# GutCheck's icon in uQ's bar: how your repos are doing, from the last scan. A dot when something
+# needs you (amber: warnings or work only on this machine, red: errors); click for the worst rows,
+# Scan now and Open GutCheck. Installed to /usr/share/uq/shell/widgets/gutcheck/ by gutcheck-bin.
+# Reference: docs/integrating.md in the uQ repository.
+uq_api = 1
+id = "gutcheck"
+name = "Repos (GutCheck)"
+slot = "bar"
+qml = "Widget.qml"
+order = 25
+
+[requires]
+bins = ["gutcheck"]
+
+# The last scan, from GutCheck's data folder: no scan, no network.
+[[command]]
+id = "status"
+argv = ["/usr/bin/gutcheck", "--ozone-platform=headless", "--cli", "status", "--json"]
+output = "json"
+timeout_ms = 10000
+
+# Scan now, as the scheduled scan does (a notification only for findings that are new).
+[[command]]
+id = "scan"
+argv = ["/usr/bin/nice", "-n", "19", "/usr/bin/gutcheck", "--ozone-platform=headless", "--cli", "new", "--notify"]
+output = "none"
+timeout_ms = 600000
+
+# The GutCheck window, in its own session (a second launch only brings the first one forward).
+[[command]]
+id = "open"
+argv = ["/usr/bin/setsid", "-f", "/usr/bin/gutcheck"]
+output = "none"
+timeout_ms = 10000

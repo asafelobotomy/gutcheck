@@ -15,6 +15,63 @@ All notable changes to GutCheck. The format follows [Keep a Changelog](https://k
 - `repo`, `clutter`, `quality` and `actions` print readable text instead of JSON; `--json` still gives the data. `history` says so when GutCheck has changed nothing yet.
 - A mistyped command, option, subcommand, finding id or action names the nearest real one ("did you mean findings?"). `--limit` must be a whole number, and an unknown `--category` lists the categories that exist instead of printing nothing.
 
+## [0.34.0] - 2026-12-10
+
+### Added
+
+- **More than one workspace folder.** Repos in up to ten more folders join every scan of the main workspace folder: "+ Folder" next to Browse… in the window (remove one with its ×), `gutcheck setup --uq --add-workspace <folder>` / `--remove-workspace <folder>`, and "More folders" on uQ Settings' GutCheck page. History, trends and "new since the last scan" stay with the main folder; a scan of any other folder is still that folder only.
+- **Dolphin's right-click Git menu**: `gutcheck-bin` installs `/usr/share/kio/servicemenus/gutcheck-git.desktop` with Fetch, Pull, Push and Open in GutCheck. They run straight away through the new `gutcheck quick fetch|pull|push <folder> --notify` and say how it went in a notification; anything that would need a preview (a pull that can't fast-forward, say) is refused and sent to GutCheck or uQportal. uQportal skips this menu (`X-uQportal-Hide=true`), since it has its own Git submenu.
+- **`gutcheck dots <folder> --json`**: one word per repo directly inside the folder (clean, changed, ahead, behind, conflict), from local git only, for uQportal's optional folder dots (`Dots=` in the menu file, uQportal 0.20.0+).
+
+### Changed
+
+- The uQportal menu file moved from `uq/uqportal/` to `desktop/uqportal/` in the source tree (uQ's integration check only allows its own folders under `uq/`); it is installed to the same place.
+
+## [0.33.0] - 2026-12-10
+
+### Added
+
+- **oysterAV checks a fresh clone.** After Clone here… or Fork and clone here… (uQportal, `gutcheck apply`), GutCheck runs oysterAV's quick scan of the new folder when `oyst-cli` is installed and says what it found: `scan` and `note` in the apply answer when it is clean, `warnings` when oysterAV found a threat, was busy or could not finish. GutCheck never quarantines or deletes anything itself.
+- **No new copies of uncloned repos while the disk is nearly full.** Under 10% free on the disk that holds GutCheck's remote cache, a repo without a copy is checked from GitHub only ("Disk nearly full, so no copy was made"); copies already there are still refreshed.
+
+### Changed
+
+- **`gutcheck setup --uq` limits the remote cache to 2 GB** (unless you already set a limit). crumBS 0.9.4 lists the cache as a developer cache.
+
+## [0.32.0] - 2026-12-10
+
+### Added
+
+- **A Git submenu in uQportal** (0.19.0+): `gutcheck-bin` installs `/usr/share/uqportal/menus/gutcheck.menu`, so a repo's right-click menu (or empty space in any folder) has Fetch, Pull, Push, Commit all…, branches, merges, ready pull requests, Clone here… and Open in GutCheck. Fetch, pull and push run at once; everything else is previewed first through `gutcheck plan`/`apply`.
+
+### Changed
+
+- The scheduled scan runs in uQ's `background.slice` with idle CPU weight and a 1 GB soft memory cap, like uQ's other background jobs. Run `gutcheck --cli setup --uq` once to update an existing timer.
+- `gutcheck menu` labels a branch to switch to as "Switch to <branch>".
+
+## [0.31.0] - 2026-12-10
+
+### Added
+
+- **A GutCheck page in uQ Settings** (Apps › GutCheck, installed by `gutcheck-bin` to `/usr/share/uq/settings/pages/gutcheck/`): the last scan in brief with Scan now and Open GutCheck, scheduled scans on or off and how often, and the workspace folder. Every read and change is a `gutcheck --cli` command; nothing reaches the network.
+- `gutcheck setup --uq --show` prints the workspace folder and the timer (`--json` for programs). `--workspace <folder>` now always sets the folder (it must exist), and given on its own leaves a timer you turned off alone.
+
+## [0.30.0] - 2026-12-10
+
+### Added
+
+- GutCheck on the uQ desktop, all optional:
+  - **A bar icon** (`uq/widgets/gutcheck`, installed by `gutcheck-bin` to `/usr/share/uq/shell/widgets/gutcheck/`): a check mark with a dot when something needs you (red for errors, amber for warnings or work that exists only on this machine). Click it for repos and average health, the five worst findings, the repos with work only here, and Scan now and Open GutCheck. It reads the last scan from disk, so it never waits on GitHub.
+  - `gutcheck status [--json] [--security]`: the last scan in brief, from `last-status.json`, which every scan (app, CLI or MCP) now writes in the data folder (0600; counts, repo names and finding titles, never details). No scan, no network.
+  - `gutcheck menu <folder> [--json]`: a folder's git state on one line (branch, to push, to pull, changed) and the Git menu entries that fit it (fetch, pull, push, commit all, switch, new branch, merge, pull requests, rescue copy; clone or fork into a folder that is not a repo). Local git only, with hooks and the repo's drivers off, as in every scan.
+  - `gutcheck plan <folder> <action-json>` and `gutcheck apply <token>`: preview one action and run it from another process, for a file manager. The token is signed with a key in the data folder and lasts 5 minutes; apply plans again and runs only when the title, commands and warnings are the same as the preview (a new file for Commit all means a new preview), and a dangerous plan still needs `--confirm <repo name>`. A clone or fork can go into any folder you pick, with the same checks as From GitHub.
+  - `gutcheck setup --uq [--workspace <folder>] [--hours N] [--off]`: sets the workspace folder when none is set (default `~/Projects`), turns GutCheck's own tray icon off (uQ's bar shows it) and schedules `gutcheck new --notify` with a systemd user timer (hourly by default, at idle priority), so the window does not have to stay open. Bindle's Developer profile runs it.
+- A `trayIcon` setting: `false` leaves the tray icon out.
+
+### Security
+
+- Build tools: `glob` 15 and `tar` 8 forced for electron-builder's packages, clearing new npm audit advisories (none of them reach the app at run time; the glob packages that need the old API are only used for macOS and Windows builds).
+
 ## [0.29.0] - 2026-11-25
 
 ### Added
@@ -463,7 +520,12 @@ All notable changes to GutCheck. The format follows [Keep a Changelog](https://k
 
 - First release: health checks for every git repo in a folder.
 
-[Unreleased]: https://github.com/asafelobotomy/gutcheck/compare/v0.29.0...HEAD
+[Unreleased]: https://github.com/asafelobotomy/gutcheck/compare/v0.34.0...HEAD
+[0.34.0]: https://github.com/asafelobotomy/gutcheck/compare/v0.33.0...v0.34.0
+[0.33.0]: https://github.com/asafelobotomy/gutcheck/compare/v0.32.0...v0.33.0
+[0.32.0]: https://github.com/asafelobotomy/gutcheck/compare/v0.31.0...v0.32.0
+[0.31.0]: https://github.com/asafelobotomy/gutcheck/compare/v0.30.0...v0.31.0
+[0.30.0]: https://github.com/asafelobotomy/gutcheck/compare/v0.29.0...v0.30.0
 [0.29.0]: https://github.com/asafelobotomy/gutcheck/compare/v0.28.1...v0.29.0
 [0.28.1]: https://github.com/asafelobotomy/gutcheck/compare/v0.28.0...v0.28.1
 [0.28.0]: https://github.com/asafelobotomy/gutcheck/compare/v0.27.1...v0.28.0

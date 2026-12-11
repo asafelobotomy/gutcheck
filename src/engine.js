@@ -14,6 +14,7 @@ const { createRemoteCache } = require('./remote-cache');
 const { createPolicyStore, driftReport, repoKey, inactiveIgnores } = require('./policy');
 const { ignoreView, agentIgnoreRefusal, wildcardOk, MIN_PREFIX } = require('./ignore-rules');
 const { createSeenStore } = require('./schedule');
+const uqStatus = require('./uq-status');
 const FixAll = require('./renderer/fix-all');
 const { createSecretsCtl } = require('./secrets-ctl');
 const { engineSecrets, SECRET_TYPES, MCP_REFUSAL } = require('./secrets-glue');
@@ -23,41 +24,9 @@ const DANGER_OFF = 'This is a dangerous action. An agent can run it only when Gu
 const OFF = 'Actions are turned off: start GutCheck with --allow-actions to plan and apply changes. Everything else works read-only.';
 
 const { dataDir, agentRootRefusal } = require('./paths');
+const { extrasFor } = require('./workspace-roots');
 
-// Catalogue of every action an agent can plan: parameters and allowed values. Planning still
-// validates everything; this only saves the caller from guessing.
-const ACTION_CATALOG = {
-  fetch: { about: 'Fetch all remotes and prune deleted branches', params: {} },
-  pull: { about: 'Fast-forward the current branch from its upstream', params: {} },
-  push: { about: 'Push the current branch (sets the upstream if missing)', params: {} },
-  checkout: { about: 'Switch to a local branch', params: { branch: 'local branch name' } },
-  'create-branch': { about: 'Create a branch and switch to it', params: { name: 'new branch name', from: 'optional start point (branch)' } },
-  'merge-branch': { about: 'Merge a local branch into the current one', params: { branch: 'local branch', mode: '"ff-only" (default) or "no-ff"' } },
-  'delete-local': { about: 'Delete a local branch', params: { branch: 'local branch', force: 'true to delete unmerged work (danger)' } },
-  'delete-merged': { about: 'Delete local branches already merged', params: { branches: 'array of branch names from the scan' } },
-  'delete-remote': { about: 'Delete a branch on GitHub', params: { branch: 'remote branch', branches: 'repos not cloned here: up to 30 branch names from the scan (instead of branch)' } },
-  'commit-all': { about: 'Stage and commit every change', params: { message: 'commit message' } },
-  'pr-create': { about: 'Open a pull request', params: { branch: 'head branch', title: 'PR title' } },
-  'pr-merge': { about: 'Merge a pull request', params: { number: 'PR number', method: '"squash", "merge" or "rebase"', deleteBranch: 'true to delete the head branch' } },
-  'pr-close': { about: 'Close a pull request', params: { number: 'PR number', deleteBranch: 'repos not cloned here: true to delete its branch on GitHub too' } },
-  'pr-ready': { about: 'Mark a draft pull request ready for review', params: { number: 'PR number' } },
-  'run-rerun': { about: 'Re-run a failed CI run', params: { runId: 'run id from the scan', failedOnly: 'true to re-run only failed jobs' } },
-  'protect-branch': { about: 'Protect the default branch', params: { preset: '"minimal" (no force-push or deletion, direct pushes allowed), "basic" (PR required) or "strict"' } },
-  'unprotect-branch': { about: 'Remove protection from the default branch', params: {} },
-  'security-enable': { about: 'Turn on a GitHub security feature', params: { feature: '"alerts", "security-fixes", "secret-scanning", "push-protection", "code-scanning" or "private-reporting"' } },
-  'worktree-prune': { about: 'Prune worktrees whose folders are gone', params: {} },
-  'repo-edit': { about: 'Edit repository settings', params: { description: 'new description', deleteBranchOnMerge: 'true to auto-delete merged branches' } },
-  'repo-archive': { about: 'Archive the repository on GitHub (danger)', params: {} },
-  'add-file': { about: 'Add a standard file on the default branch', params: { template: '"license", "readme", "gitignore", "security", "contributing", "conduct", "pr-template", "dependabot" or "ci-node"', commit: 'true to commit it' } },
-  'npm-install': { about: 'Install dependencies with the project\'s package manager', params: {} },
-  'clean-clutter': { about: 'Move detected clutter to the trash (caches are deleted)', params: { paths: 'array of clutter paths from gutcheck_clutter' } },
-  'rescue-bundle': { about: 'Save a copy of everything in this repo that exists only on this machine (bundle, patches, untracked files), outside the workspace; the repo is not changed', params: { dest: 'optional: base folder (default ~/GutCheck-rescue)' } },
-  'tests-run': { about: 'Run the tests with coverage, or mutation testing (runs the project\'s own code; dangerous, needs the repo name)', params: { kind: '"coverage" or "mutation"', stack: 'optional: "rust", "python", "node" or "go" (from gutcheck_tests runnable)', root: 'optional: the stack\'s folder, e.g. "wizard"' } },
-  'gitignore-append': { about: 'Append known-safe rules to .gitignore', params: { entries: 'array of rules from a clutter finding' } },
-  'permissions-prune': { about: 'Remove permission rules from .claude/settings.local.json (shown redacted, backed up outside the repo)', params: { hashes: 'array of rule hashes from an AI agents finding' } },
-  'split-instructions': { about: 'Move the largest sections of an instruction file into docs/agents/ with pointers (every line kept)', params: { file: '"CLAUDE.md", ".claude/CLAUDE.md" or "AGENTS.md"' } },
-  'lsp-setup': { about: 'Install or turn on a Claude Code LSP plugin and its language server', params: { plugin: 'plugin name from an AI agents finding, e.g. "rust-analyzer-lsp"' } },
-};
+const { ACTION_CATALOG } = require('./action-catalog');
 
 // opts: { allowActions: bool, env } . Without allowActions every plan is refused, whatever the app's switch says.
 const READ_ONLY = 'Read-only mode is on in the GutCheck app. The user can turn it off in the app header.';
@@ -111,7 +80,7 @@ function createEngine(opts = {}) {
   });
 
   const remoteCache = (opts.remoteDeps && opts.remoteDeps.cache) || createRemoteCache({ root: path.join(dir, 'remote-cache') });
-  ws = createWorkspaceScanner({ known, service, policy: policy.load, seen, remote: { settings: () => store.load().remote, cache: remoteCache, ...(opts.remoteDeps || {}) } });
+  ws = createWorkspaceScanner({ known, service, policy: policy.load, seen, onScanned: (r, results, deep, extraRoots) => uqStatus.writeStatus(dir, uqStatus.buildStatus(r, results, { deep, extraRoots })), remote: { settings: () => store.load().remote, cache: remoteCache, ...(opts.remoteDeps || {}) }, extraRoots: (r) => extrasFor(r, store.load()) });
   const root = () => ws.root();
   const via = opts.via || 'cli';
   // Secret files: a read for everyone; backup, verify and skip for the CLI only (MCP is refused).
@@ -387,9 +356,17 @@ function createEngine(opts = {}) {
     return { ok: true, ...r, note: ro ? 'Read-only mode is on in the GutCheck app, so servers were not started.' : live && !bin ? 'Claude Code was not found, so servers were not checked.' : undefined };
   }
 
+  // One repo on its own (uQportal's Git menu), so a plan needs no workspace scan.
+  async function single(repoDir) {
+    let abs;
+    try { abs = fs.realpathSync(path.resolve(expandHome(String(repoDir || ''), os.homedir()))); } catch { return { ok: false, error: 'No such folder.' }; }
+    const res = await ws.single(abs);
+    return res ? { ok: !res.error, error: res.error ? String(res.error) : undefined, repo: res } : { ok: false, error: 'Interrupted by another scan.' };
+  }
+
   const history = ({ limit = 50 } = {}) => ({ ok: true, entries: readAudit(auditFile, Math.max(1, Math.min(500, limit))) });
 
-  return { scan, repos, findings, localOnly, repoDetail, remote, report, clutter, quality, tests, workspace, plan, apply, history, fresh, ignore, ignored, drift, agentUsage, secrets: secrets.list, secretsPlan: secrets.plan, secretsApply: secrets.apply, secretsVerify: secrets.verify, secretsSkip: secrets.skip, github, actions: () => ({ ok: true, actions: ACTION_CATALOG }), dataDir: dir, allowActions, allowDanger: !!opts.allowDanger };
+  return { scan, single, repos, findings, localOnly, repoDetail, remote, report, clutter, quality, tests, workspace, plan, apply, history, fresh, ignore, ignored, drift, agentUsage, secrets: secrets.list, secretsPlan: secrets.plan, secretsApply: secrets.apply, secretsVerify: secrets.verify, secretsSkip: secrets.skip, github, actions: () => ({ ok: true, actions: ACTION_CATALOG }), dataDir: dir, allowActions, allowDanger: !!opts.allowDanger };
 }
 
 module.exports = { createEngine, dataDir, ACTION_CATALOG, brief };

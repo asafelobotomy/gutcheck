@@ -1,0 +1,95 @@
+# GutCheck's page in uQ Settings (Apps > GutCheck). Installed to
+# /usr/share/uq/settings/pages/gutcheck/ by gutcheck-bin; inert without uQ.
+# Reference: docs/settings-pages.md in the uQ repository. Every read and change is a
+# `gutcheck --cli` command; nothing here runs as root or reaches the network.
+uq_api = 2
+id = "gutcheck"
+name = "GutCheck"
+icon = "gutcheck"
+qml = "Page.qml"
+keywords = ["git", "repos", "repositories", "github", "health", "projects", "workspace", "pull requests", "ci", "gutcheck"]
+
+[[setting]]
+id = "timer"
+label = "Scan on a schedule"
+keywords = ["timer", "hourly", "background", "systemd", "notify"]
+
+[[setting]]
+id = "hours"
+label = "Scan every"
+keywords = ["hours", "interval", "how often"]
+
+[[setting]]
+id = "workspace"
+label = "Workspace folder"
+keywords = ["folder", "projects", "root", "where"]
+
+[[setting]]
+id = "folders"
+label = "More folders"
+keywords = ["folders", "more", "extra", "add", "several", "roots"]
+
+[requires]
+bins = ["gutcheck"]
+
+# ---- reads
+
+# The last scan in brief (counts, repo names, finding titles), from GutCheck's data folder.
+[[command]]
+id = "status"
+argv = ["/usr/bin/gutcheck", "--ozone-platform=headless", "--cli", "status", "--json"]
+output = "json"
+timeout_ms = 15000
+watch = { files = ["~/.config/GutCheck/last-status.json"] }
+
+# The workspace folder and the scan timer.
+[[command]]
+id = "setup"
+argv = ["/usr/bin/gutcheck", "--ozone-platform=headless", "--cli", "setup", "--uq", "--show", "--json"]
+output = "json"
+timeout_ms = 15000
+watch = { files = ["~/.config/GutCheck/settings.json", "~/.config/systemd/user/gutcheck-scan.timer"] }
+
+# ---- writes
+
+[[command]]
+id = "schedule"
+argv = ["/usr/bin/gutcheck", "--ozone-platform=headless", "--cli", "setup", "--uq", "--json", "--hours"]
+output = "json"
+timeout_ms = 30000
+args = [{ name = "hours", pattern = "^(1|3|6|12|24|72|168)$" }]
+
+[[command]]
+id = "schedule-off"
+argv = ["/usr/bin/gutcheck", "--ozone-platform=headless", "--cli", "setup", "--uq", "--off", "--json"]
+output = "json"
+timeout_ms = 30000
+
+[[command]]
+id = "workspace"
+argv = ["/usr/bin/gutcheck", "--ozone-platform=headless", "--cli", "setup", "--uq", "--json", "--workspace"]
+output = "json"
+timeout_ms = 30000
+args = [{ name = "folder", pattern = '^(~|/)[^\x00-\x1f]{0,1000}$' }]
+
+# One more folder whose repos join every scan (up to ten), or one less.
+[[command]]
+id = "workspace-add"
+argv = ["/usr/bin/gutcheck", "--ozone-platform=headless", "--cli", "setup", "--uq", "--json", "--add-workspace"]
+output = "json"
+timeout_ms = 30000
+args = [{ name = "folder", pattern = '^(~|/)[^\x00-\x1f]{0,1000}$' }]
+
+[[command]]
+id = "workspace-remove"
+argv = ["/usr/bin/gutcheck", "--ozone-platform=headless", "--cli", "setup", "--uq", "--json", "--remove-workspace"]
+output = "json"
+timeout_ms = 30000
+args = [{ name = "folder", pattern = '^(~|/)[^\x00-\x1f]{0,1000}$' }]
+
+# Scans every repo in the workspace now (local git and GitHub), at idle priority.
+[[command]]
+id = "scan"
+argv = ["/usr/bin/nice", "-n", "19", "/usr/bin/gutcheck", "--ozone-platform=headless", "--cli", "new", "--notify"]
+output = "none"
+timeout_ms = 600000

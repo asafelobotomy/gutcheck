@@ -3,6 +3,7 @@
 
 const { printable: P } = require('./util');
 const { version } = require('../package.json');
+const { UQ_COMMANDS, HELP_LINES: UQ_HELP } = require('./cli-uq');
 
 const HELP = `GutCheck ${version}: health checks for every git repo in a folder.
 
@@ -56,6 +57,7 @@ Usage: gutcheck <command> [options]      gutcheck help <command> shows one comma
   mcp [--allow-actions [--allow-danger]]
                                 run as an MCP server on stdio (read-only unless --allow-actions;
                                 dangerous fixes also need --allow-danger)
+${UQ_HELP}
 
 Options: --root <folder>  --deep  --json  --yes  --confirm <name>  --limit <n>  -h, --help  -V, --version
 --yes plans and runs in one go, without stopping at the preview: leave it off to read the commands first.
@@ -67,10 +69,10 @@ Exit codes: 0 done, 1 error or bad usage, 2 secrets backup left a file out, 3 --
 
 // Everything the command line takes. A typo (--yess, "findigs") is an error before anything is scanned
 // or run, never a silent preview or a full scan followed by "unknown command".
-const COMMANDS = ['help', 'mcp', 'scan', 'new', 'findings', 'repo', 'report', 'clutter', 'quality', 'tests', 'workspace', 'local-only', 'remote', 'github', 'secrets', 'actions', 'fix', 'ignore', 'unignore', 'ignored', 'drift', 'baseline', 'history', 'agents'];
+const COMMANDS = [...UQ_COMMANDS, 'help', 'mcp', 'scan', 'new', 'findings', 'repo', 'report', 'clutter', 'quality', 'tests', 'workspace', 'local-only', 'remote', 'github', 'secrets', 'actions', 'fix', 'ignore', 'unignore', 'ignored', 'drift', 'baseline', 'history', 'agents'];
 const SUBCOMMANDS = { github: ['search', 'mine', 'clone', 'fork'], baseline: ['init'], agents: ['usage'] };
-const VALUE_FLAGS = ['root', 'repo', 'severity', 'category', 'confirm', 'limit', 'skip', 'fail-on'];
-const FLAGS = [...VALUE_FLAGS, 'json', 'deep', 'yes', 'all', 'notify', 'help', 'version', 'remote', 'no-remote', 'clear-cache', 'backup', 'verify', 'live', 'allow-actions', 'allow-danger'];
+const VALUE_FLAGS = ['root', 'repo', 'severity', 'category', 'confirm', 'limit', 'skip', 'fail-on', 'workspace', 'hours', 'add-workspace', 'remove-workspace'];
+const FLAGS = [...VALUE_FLAGS, 'json', 'deep', 'yes', 'all', 'notify', 'help', 'version', 'remote', 'no-remote', 'clear-cache', 'backup', 'verify', 'live', 'allow-actions', 'allow-danger', 'uq', 'off', 'security', 'show'];
 const SHORT = { h: 'help', V: 'version', v: 'version' };
 const SEVERITIES = ['error', 'warn', 'info'];
 

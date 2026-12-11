@@ -1,0 +1,16 @@
+[1.0.0/FakeContext.qml]=a5c82860c39a6155f1f8b0cbf08a9c5a1d77f6c092c0e540501cf75bc417bd4a
+[1.0.0/load-logic.mjs]=ba2a3fc160c7f939d9823e6e93af39bc49ee01ff2b273e237d8e0cd29f51d00f
+[1.0.0/stub/org/uq/settings/ErrorCard.qml]=14e2c43760f53c3a0c9e9637d2331553e55ede85a2ebda43e46b935ff84739c7
+[1.0.0/stub/org/uq/settings/HelpTip.qml]=09e7c113bb7c108d905a209e1c3453d87592e9e56177b703c576a70b6325688d
+[1.0.0/stub/org/uq/settings/SettingRow.qml]=1de42c7a6ad5d123bc21bef1c69593ee0d0f466300fedca802fb65f8d5b3c760
+[1.0.0/stub/org/uq/settings/SettingsCard.qml]=3098ee832151d0b9823886f74d2e94556973fa3d6303ba6887d0285b85f650cf
+[1.0.0/stub/org/uq/settings/SettingsPage.qml]=02e3049d71e2ca2454394d3eb9b682241ffcac7bfb0da3fee9c414b96dfbd068
+[1.0.0/stub/org/uq/settings/SettingsTab.qml]=4ae473d38d2c90f5225f7c15e5dff5c02f7c64731f914e74da6d56e7cb769460
+[1.0.0/stub/org/uq/settings/SwitchRow.qml]=a6ad1adf3c0bf8bb8410a5dcdc611b77db932e69fa1ac88e837250199163bbac
+[1.0.0/stub/org/uq/settings/UqAppIcon.qml]=c1e21f5ece8947332ae3f002fd1562ceb3e79b7398317edb24d4052ded5754db
+[1.0.0/stub/org/uq/settings/UqComboBox.qml]=3f1670b3f375f92d5c40725dc2e3f929d5b691029fcef405de7d6bede9bef67c
+[1.0.0/stub/org/uq/settings/UqLabel.qml]=4657b9bfb26cb4f1006b3da618122d72af13a11b315cc935800bc682c101dddf
+[1.0.0/stub/org/uq/settings/ValueSlider.qml]=c3ff3a86590dbf6bdd3a0a68c82c5aa9cb1416e596ae7679c6ab5d86c716c2b2
+[1.0.0/stub/org/uq/settings/qmldir]=3818a7c447eb1b72ae1a450ae36f645d6eab988192e676a04e56a5418783f9d7
+[1.0.0/toml-lite.mjs]=b40aba0cfdf36af57b91bba31cd99f1dd253c12b1313b7eeaeb9940249a2138f
+[1.0.0/tst_components.qml]=a57016abb260c15c01d51040184a030ff7b3505ae762aba881bbcbf730956b5b

@@ -9,6 +9,7 @@ const { summarizeLocalOnly } = require('./local-only');
 const { version } = require('../package.json');
 const { HELP, parseArgs, usageError, commandHelp, parseValue, nearest } = require('./cli-args');
 const { icon, kb, printRepos, printRemote, printFindings, printRepoDetail, printClutter, printQuality, printActions, printHistory, printGitHubList } = require('./cli-print');
+const { runUq, UQ_COMMANDS } = require('./cli-uq');
 
 // gutcheck fix <repo> all: every automatic fix in run order; --yes runs them (each plan in turn).
 async function fixAll(engine, repo, f, out, err) {
@@ -136,6 +137,7 @@ async function main(argv, { out: rawOut = (s) => process.stdout.write(s + '\n'),
     out(h);
     return 0;
   }
+  if (UQ_COMMANDS.has(cmd)) return runUq(cmd, rest, f, { out, err, rawOut, env, engineOpts });
   if (cmd === 'mcp') { await require('./mcp').start({ allowActions: !!f['allow-actions'], allowDanger: !!f['allow-danger'] }); return 0; }
 
   // fix is explicit, so the CLI may plan; it still runs nothing without --yes.
