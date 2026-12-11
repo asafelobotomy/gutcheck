@@ -17,6 +17,8 @@ const ACTION_CATALOG = {
   'pr-merge': { about: 'Merge a pull request', params: { number: 'PR number', method: '"squash", "merge" or "rebase"', deleteBranch: 'true to delete the head branch' } },
   'pr-close': { about: 'Close a pull request', params: { number: 'PR number', deleteBranch: 'repos not cloned here: true to delete its branch on GitHub too' } },
   'pr-ready': { about: 'Mark a draft pull request ready for review', params: { number: 'PR number' } },
+  'pr-ready-merge': { about: 'Mark a green draft pull request ready and merge it', params: { number: 'PR number', method: '"squash" (default), "merge" or "rebase"', deleteBranch: 'false to keep the head branch' } },
+  'run-approve': { about: 'Approve the workflow runs of a pull request that wait for approval (they run the contributor\'s code)', params: { number: 'PR number' } },
   'run-rerun': { about: 'Re-run a failed CI run', params: { runId: 'run id from the scan', failedOnly: 'true to re-run only failed jobs' } },
   'protect-branch': { about: 'Protect the default branch', params: { preset: '"minimal" (no force-push or deletion, direct pushes allowed), "basic" (PR required) or "strict"' } },
   'unprotect-branch': { about: 'Remove protection from the default branch', params: {} },
