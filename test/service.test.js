@@ -144,6 +144,29 @@ test('a corrupt or missing trend file is treated as empty', async () => {
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
+test('a failed machine-only change (a Claude Code plugin) does not stop the repo\'s own changes', async () => {
+  const { dir, svc, trashed, known } = await setup();
+  const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'gutcheck-svc-bin-'));
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'gutcheck-svc-home-'));
+  const old = { PATH: process.env.PATH, CLAUDE_CONFIG_DIR: process.env.CLAUDE_CONFIG_DIR };
+  try {
+    fs.writeFileSync(path.join(bin, 'claude'), '#!/bin/sh\necho "plugin refused" >&2\nexit 1\n'); fs.chmodSync(path.join(bin, 'claude'), 0o755);
+    process.env.PATH = `${bin}${path.delimiter}${old.PATH}`;
+    process.env.CLAUDE_CONFIG_DIR = home;
+    const res = known.get(dir);
+    known.set(dir, { ...res, agents: { ...(res.agents || {}), context: { lsp: [{ name: 'rust-analyzer-lsp', command: 'rust-analyzer', files: 9, installed: true, enabled: false, binary: true }] } } });
+    const plans = await svc.planActions([{ dir, action: { type: 'lsp-setup', plugin: 'rust-analyzer-lsp' } }, { dir, action: { type: 'clean-clutter', paths: ['.env.bak'] } }]);
+    assert.ok(plans.every((p) => p.ok), JSON.stringify(plans));
+    const out = await svc.applyActions(plans.map((p) => p.token), { confirm: { [plans[1].token]: path.basename(dir) } });
+    assert.equal(out[0].ok, false, 'the plugin step failed');
+    assert.equal(out[1].ok, true, out[1].error);
+    assert.deepEqual(trashed, ['.env.bak']);
+  } finally {
+    for (const [k, v] of Object.entries(old)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+    for (const d of [dir, bin, home]) fs.rmSync(d, { recursive: true, force: true });
+  }
+});
+
 test('a failed change stops the later ones for the same repo, shared across one-token calls', async () => {
   const { dir, svc, trashed, known } = await setup();
   const bare = fs.mkdtempSync(path.join(os.tmpdir(), 'gutcheck-svc-bare-'));

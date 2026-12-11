@@ -15,6 +15,12 @@ All notable changes to GutCheck. The format follows [Keep a Changelog](https://k
 - `repo`, `clutter`, `quality` and `actions` print readable text instead of JSON; `--json` still gives the data. `history` says so when GutCheck has changed nothing yet.
 - A mistyped command, option, subcommand, finding id or action names the nearest real one ("did you mean findings?"). `--limit` must be a whole number, and an unknown `--category` lists the categories that exist instead of printing nothing.
 
+### Fixed
+
+- A failed Claude Code plugin set-up no longer skips the repo's other changes in the same run. The plugin is installed for your user, not the repo, so a fetch, commit or clean-up there now runs either way. Before, one failed `claude plugin enable` showed as "1 of 6 succeeded" with the rest skipped.
+- Set up for an LSP plugin now checks `~/.claude/settings.json` first. If it is not valid JSON, the review says so with the line and column (never the file's text), instead of a plugin step that fails with Claude Code's own error.
+- The results dialog after applying names each change next to its repo, and a change that did not run says **skipped** instead of **failed**. Before, several skipped changes in one repo showed only the repo name, so you could not tell which ones were skipped.
+
 ## [0.34.0] - 2026-12-10
 
 ### Added

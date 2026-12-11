@@ -89,7 +89,8 @@ function createService({ known, settings, audit, trash, clipboard = { writeText(
   // opts.confirm: { token: repo name } must name the repo for every danger plan, from every caller:
   // the app passes what the user typed in its review dialog, the CLI and MCP what the caller passed.
   // Plans run in order, and a failed one stops the rest for the same repo (a failed pull must not be
-  // followed by a commit and push); other repos carry on. opts.failed (a Set of repo paths) carries
+  // followed by a commit and push); other repos carry on. A plan that changes only the machine
+  // (outsideRepo: a user-scope Claude Code plugin) neither stops nor is stopped by the repo's changes. opts.failed (a Set of repo paths) carries
   // that across calls that apply one token at a time.
   async function applyActions(tokens, opts = {}) {
     if (!Array.isArray(tokens)) return [];
@@ -98,7 +99,7 @@ function createService({ known, settings, audit, trash, clipboard = { writeText(
     // A plan counts as fresh if it was when the batch started: a long Fix all (an install, test runs)
     // must not expire the later steps the user already reviewed. opts.startedAt carries it across calls.
     const started = typeof opts.startedAt === 'number' ? opts.startedAt : Date.now();
-    const note = (r, p) => { if (!r.ok && p) failed.add(p.repoPath); out.push(r); };
+    const note = (r, p) => { if (!r.ok && p && !p.outsideRepo) failed.add(p.repoPath); out.push(r); };
     // opts.onProgress (the app's footer bar): { index, total, repoName, title, phase, step, steps, text }.
     // phase: 'start', 'step' (a command of the plan), 'rescan', 'done'. Never throws into the batch.
     const tell = (o) => { if (typeof opts.onProgress === 'function') { try { opts.onProgress({ total: tokens.length, ...o }); } catch {} } };
@@ -110,7 +111,7 @@ function createService({ known, settings, audit, trash, clipboard = { writeText(
         plans.delete(token); // single use
         if (!entry || entry.expires < started) { out.push({ ok: false, error: `Plan expired (plans last ${Math.round(planTtl / 60000)} minutes). Plan it again and review it.` }); continue; }
         const p = entry.plan;
-        if (failed.has(p.repoPath)) { out.push({ ok: false, skipped: true, repoName: p.repoName, title: p.title, error: 'Skipped: an earlier change to this repo failed, so the rest did not run.' }); continue; }
+        if (failed.has(p.repoPath) && !p.outsideRepo) { out.push({ ok: false, skipped: true, repoName: p.repoName, title: p.title, error: 'Skipped: an earlier change to this repo failed, so the rest did not run.' }); continue; }
         if (p.confirmName && !(opts.confirm && opts.confirm[token] === p.confirmName)) { note({ ok: false, repoName: p.repoName, title: p.title, error: `This is a dangerous action: confirm it by passing the repo name "${p.confirmName}" for this token.` }, p); continue; }
         if (!known.has(p.repoPath)) { note({ ok: false, repoName: p.repoName, title: p.title, error: 'This repo is no longer in the scanned workspace.' }, p); continue; }
         if (settings().readOnly) { note({ ok: false, repoName: p.repoName, title: p.title, error: 'Read-only mode is on.' }, p); continue; }
