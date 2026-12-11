@@ -23,8 +23,9 @@ async function openAgents() {
     };
     const render = () => {
       cmd.textContent = st.command;
-      list.replaceChildren(...st.clients.map((c) => {
-        const state = c.outdated ? h('span', { class: 'risk r-caution', title: 'Connected to another copy of GutCheck: press Update' }, 'Update needed') : c.configured ? h('span', { class: 'risk r-safe' }, 'Connected') : c.installed ? h('span', { class: 'risk' }, 'Installed') : h('span', { class: 'muted' }, 'Not found');
+      const stale = st.clients.filter((c) => c.stale);
+      list.replaceChildren(...(stale.length ? [h('p', { class: 'lead stale-agents' }, `${stale.map((c) => c.name).join(', ')} ${stale.length === 1 ? 'runs' : 'run'} an older GutCheck than this one. Press Update to bring ${stale.length === 1 ? 'it' : 'them'} up to date.`)] : []), ...st.clients.map((c) => {
+        const state = c.stale ? h('span', { class: 'risk r-caution', title: `Runs GutCheck ${c.stale.from}; ${c.stale.to} is installed: press Update` }, `Update to ${c.stale.to}`) : c.outdated ? h('span', { class: 'risk r-caution', title: 'Connected to another copy of GutCheck: press Update' }, 'Update needed') : c.configured ? h('span', { class: 'risk r-safe' }, 'Connected') : c.installed ? h('span', { class: 'risk' }, 'Installed') : h('span', { class: 'muted' }, 'Not found');
         const act = async (remove) => {
           const p = await window.api.planAgent(c.id, allow.checked, remove);
           if (!p.ok) { toast(p.error, 'bad'); return; }
@@ -38,6 +39,7 @@ async function openAgents() {
         return h('div', { class: 'plan safe agent', 'data-agent': c.id },
           h('div', { class: 'phead' }, h('b', {}, c.name), state),
           h('div', { class: 'muted' }, c.kind === 'cli' ? 'Added with its own command line.' : `Config file: ${c.file}`),
+          c.stale ? h('div', { class: 'muted stale-note' }, `It still runs GutCheck ${c.stale.from}, so its checks and fixes are out of date. Update registers ${c.stale.to}.`) : '',
           h('details', {}, h('summary', {}, c.kind === 'cli' ? 'Command' : 'Config snippet'), h('pre', { class: 'prev' }, c.snippet)),
           h('div', { class: 'mbtns left' },
             h('button', { class: 'primary', disabled: !c.installed || undefined, title: c.installed ? '' : `${c.name} was not found on this computer`, onclick: () => act(false) }, c.configured ? 'Update' : 'Connect'),

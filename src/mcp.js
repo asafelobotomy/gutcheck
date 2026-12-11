@@ -33,8 +33,8 @@ const TOOLS = [
     annotations: RO, run: (e, a) => e.repoDetail(a) },
   { name: 'gutcheck_report', title: 'Fix plan report',
     description: 'GutCheck\'s Markdown fix plan (the app\'s "Copy for LLM" report): an ordered list of steps with exact commands and sources, secrets first. Prefer one repo at a time; the whole-workspace report is long and is cut at 100k characters.',
-    inputSchema: { type: 'object', properties: repoArg },
-    annotations: RO, run: (e, a) => e.report(a) },
+    inputSchema: { type: 'object', properties: { ...repoArg, agent: { type: 'boolean', description: 'Start with the brief for a coding agent fixing this repo (branch, one draft PR, no GitHub settings, no secrets).' }, cached: { type: 'boolean', description: 'Build it from the last stored scan, without scanning (when nothing is scanned yet in this session).' } } },
+    annotations: RO, run: (e, a) => e.report({ repo: a.repo, agent: !!a.agent, cached: !!a.cached, onProgress: a.onProgress }) },
   { name: 'gutcheck_clutter', title: 'Clutter scan',
     description: 'Read-only scan for caches, temp and backup files, duplicate or stray env files (compared by checksum, never read), and .gitignore gaps. The item paths are what clean-clutter accepts. Sizes are du\'s: a repo on a disk that compresses files (btrfs, bcachefs) has compressed set, and then they are before compression and removing them frees less; clean-clutter reports the free space it really gained.',
     inputSchema: { type: 'object', properties: repoList }, annotations: RO, run: (e, a) => e.clutter(a) },
@@ -57,8 +57,8 @@ const TOOLS = [
     description: 'Every action gutcheck_plan accepts, with its parameters and allowed values.',
     inputSchema: { type: 'object', properties: {} }, annotations: { ...RO, openWorldHint: false }, run: (e) => e.actions() },
   { name: 'gutcheck_plan', title: 'Plan changes',
-    description: 'Turn fixes into exact, previewable commands. Changes nothing. Each item is { repo, finding: "<finding id>", params? } to use a finding\'s own fix, { repo, action: { type, ...params } } (see gutcheck_actions), { agentFix: <fix> } for a machine-level fix from gutcheck_agent_usage or the workspace advice (turn off a plugin, remove or sign in to an MCP server, remove a skill, clean stale config files), or { repo, all: true, answers? } for every automatic fix in run order (sync, commit, dependencies, files, cleanup, push, GitHub settings, test runs). With all, choices only the user can make (commit message, merging or closing PRs, installs, test runs) come back in "decisions": ask the user, then plan again with answers: { "<finding id>": { choice: n, values: { message: "..." } } }. Returns a single-use token per plan, valid 30 minutes (time to ask the user). With all, plans that would run the repo\'s own hooks or filter drivers come back in "held" without a token: show the user their warnings and ask them to run those in the GutCheck app or CLI. Show the user the commands and risk before applying. Needs the server started with --allow-actions.',
-    inputSchema: { type: 'object', required: ['items'], properties: { items: { type: 'array', minItems: 1, maxItems: 200, items: { type: 'object', properties: { ...repoArg, agentFix: { type: 'object', additionalProperties: true, description: 'A machine-level fix from gutcheck_agent_usage' }, all: { type: 'boolean', description: 'Every fix for this repo, in run order' }, answers: { type: 'object', additionalProperties: true, description: 'With all: the user\'s choices, by finding id' }, finding: str('A finding id that has a fix'), params: { type: 'object', additionalProperties: true, description: 'Extra parameters for the finding\'s fix, e.g. { "message": "..." } for commit-all' }, action: { type: 'object', required: ['type'], properties: { type: str('Action type from gutcheck_actions') }, additionalProperties: true } } } } } },
+    description: 'Turn fixes into exact, previewable commands. Changes nothing. Each item is { repo, finding: "<finding id>", params? } to use a finding\'s own fix, { repo, action: { type, ...params } } (see gutcheck_actions), { agentFix: <fix> } for a machine-level fix from gutcheck_agent_usage or the workspace advice (turn off a plugin, remove or sign in to an MCP server, remove a skill, clean stale config files), { all: true, finding: "<finding id>" | action: { type, ... }, params? } with no repo (alone in items) for the same fix in every repo that has that finding (an action: every repo): the answer has one plan per repo and "skipped" with each other repo and its reason (no permission, a feature the plan lacks, a dangerous fix that must be done one repo at a time); applying many of them paces itself by the GitHub API rate limit; or { repo, all: true, answers? } for every automatic fix in run order (sync, commit, dependencies, files, cleanup, push, GitHub settings, test runs). With all, choices only the user can make (commit message, merging or closing PRs, installs, test runs) come back in "decisions": ask the user, then plan again with answers: { "<finding id>": { choice: n, values: { message: "..." } } }. Returns a single-use token per plan, valid 30 minutes (time to ask the user). With all, plans that would run the repo\'s own hooks or filter drivers come back in "held" without a token: show the user their warnings and ask them to run those in the GutCheck app or CLI. Show the user the commands and risk before applying. Needs the server started with --allow-actions.',
+    inputSchema: { type: 'object', required: ['items'], properties: { items: { type: 'array', minItems: 1, maxItems: 200, items: { type: 'object', properties: { ...repoArg, agentFix: { type: 'object', additionalProperties: true, description: 'A machine-level fix from gutcheck_agent_usage' }, all: { type: 'boolean', description: 'With repo: every fix for this repo, in run order. Without repo, with finding or action: that fix in every repo' }, answers: { type: 'object', additionalProperties: true, description: 'With all: the user\'s choices, by finding id' }, finding: str('A finding id that has a fix (with all and no repo: in every repo that has it)'), params: { type: 'object', additionalProperties: true, description: 'Extra parameters for the finding\'s fix, e.g. { "message": "..." } for commit-all' }, action: { type: 'object', required: ['type'], properties: { type: str('Action type from gutcheck_actions') }, additionalProperties: true } } } } } },
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true }, run: (e, a) => e.plan(a) },
   { name: 'gutcheck_apply', title: 'Apply planned changes',
     description: 'Run plans from gutcheck_plan, exactly as previewed. Ask the user first. Plans with risk "danger" are only offered when the user started this server with --allow-danger; they also need confirm: { "<token>": "<repo name>" }. GutCheck never deletes repos, changes visibility, force-pushes or rewrites history. Each repo is rescanned afterwards and the change is recorded in the app\'s History.',
@@ -84,6 +84,9 @@ const TOOLS = [
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     run: (e, a) => (e.allowActions ? e.ignore({ repo: a.repo, finding: a.finding, reason: a.reason, remove: !!a.remove, allRepos: !!a.allRepos }) : { ok: false, error: 'This server was started read-only: ignoring findings needs --allow-actions.' }) },
 ];
+
+// Prompts: the agent brief plus one repo's report, ready for an agent to start fixing it.
+const PROMPTS = [{ name: 'fix_repo', title: 'Fix a repo from GutCheck\'s report', description: 'The brief for fixing one repo (work on a branch, one draft PR, never change GitHub settings or merge, never print secrets, match sibling repos) followed by GutCheck\'s fix plan for it.', arguments: [{ name: 'repo', description: 'Repo name, owner/name or path', required: true }] }];
 
 const INSTRUCTIONS = `GutCheck checks the health of every git repo in a folder (CI, PRs, branches, uncommitted work, docs, Actions security, dependencies, clutter, code quality, AI agent setup) and can fix many issues.
 Workflow: gutcheck_overview (scans on first use) -> gutcheck_findings or gutcheck_repo -> gutcheck_report for ordered steps -> gutcheck_plan -> show the user the exact commands -> gutcheck_apply.
@@ -144,13 +147,22 @@ function createServer({ engine, send, log = () => {} }) {
     if (method === 'initialize') {
       const want = params && params.protocolVersion;
       initialized = true;
-      return reply(id, { protocolVersion: PROTOCOLS.includes(want) ? want : PROTOCOLS[0], capabilities: { tools: { listChanged: false } }, serverInfo: { name: 'gutcheck', title: 'GutCheck', version }, instructions: INSTRUCTIONS + (engine.allowActions ? '' : '\nThis server was started read-only: gutcheck_plan and gutcheck_apply will refuse.') + (notice ? '\n' + notice : '') });
+      return reply(id, { protocolVersion: PROTOCOLS.includes(want) ? want : PROTOCOLS[0], capabilities: { tools: { listChanged: false }, prompts: { listChanged: false } }, serverInfo: { name: 'gutcheck', title: 'GutCheck', version }, instructions: INSTRUCTIONS + (engine.allowActions ? '' : '\nThis server was started read-only: gutcheck_plan and gutcheck_apply will refuse.') + (notice ? '\n' + notice : '') });
     }
     if (!isRequest) return; // notifications (initialized, cancelled...) need no answer
     if (method === 'ping') return reply(id, {});
     if (!initialized) return error(id, -32002, 'Server not initialized');
     if (method === 'tools/list') return reply(id, { tools: TOOLS.map(({ run, ...t }) => t) });
     if (method === 'tools/call') return call(id, params);
+    if (method === 'prompts/list') return reply(id, { prompts: PROMPTS });
+    if (method === 'prompts/get') {
+      if (!params || params.name !== 'fix_repo') return error(id, -32602, `Unknown prompt: ${params && params.name}`);
+      const repo = params.arguments && params.arguments.repo;
+      if (typeof repo !== 'string' || !repo.trim()) return error(id, -32602, 'Missing argument: repo');
+      const r = await engine.report({ repo, agent: true }).catch((e) => ({ ok: false, error: e && e.message }));
+      if (!r.ok) return error(id, -32602, outbound(String(r.error), engine.home));
+      return reply(id, { description: `Fix ${repo} from GutCheck's report`, messages: [{ role: 'user', content: { type: 'text', text: text(outbound(r.text, engine.home)) } }] });
+    }
     return error(id, -32601, `Method not found: ${method}`);
   }
   return { handle };
@@ -177,4 +189,4 @@ function start({ allowActions = false, allowDanger = false, input = process.stdi
   return new Promise((resolve) => rl.on('close', () => Promise.allSettled([...inflight]).then(() => resolve())));
 }
 
-module.exports = { createServer, start, outbound, TOOLS, PROTOCOLS };
+module.exports = { createServer, start, outbound, TOOLS, PROMPTS, PROTOCOLS };

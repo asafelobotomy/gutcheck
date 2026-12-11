@@ -9,8 +9,9 @@ const { jsonSafe } = require('./util');
 
 const UQ_COMMANDS = new Set(['status', 'menu', 'plan', 'apply', 'setup', 'quick', 'dots']);
 
-const HELP_LINES = `  status                        the last scan in brief (no scan, no network); --security lists only
-                                secret and credential findings
+const HELP_LINES = `  status                        the last scan in brief (no scan, no network), with the GitHub API
+                                calls left at that scan and their reset time; --security lists
+                                only secret and credential findings
   dots <folder>                 one git state word per repo directly inside <folder> (clean, changed,
                                 ahead, behind, conflict) for file managers' folder views; local git only
   menu <folder>                 a folder's git state and the Git menu entries that fit it (for file
@@ -50,6 +51,8 @@ async function runUq(cmd, rest, f, { out, err, rawOut, env, engineOpts = {} }) {
     out(`${s.errors} errors, ${s.warnings} warnings${s.readyPrs ? `, ${s.readyPrs} pull requests ready to merge` : ''}`);
     if (s.localOnly.length) out(`Work only on this machine: ${s.localOnly.join(', ')}`);
     s.attention.forEach((x) => out(`  ${x.severity === 'error' ? '✖' : '!'} ${x.repo}: ${x.title}`));
+    const rl = require('./bulk').rateLine(s.rate);
+    if (rl) out(rl);
     return 0;
   }
 
@@ -85,7 +88,7 @@ async function runUq(cmd, rest, f, { out, err, rawOut, env, engineOpts = {} }) {
       return c.ok ? 0 : 1;
     }
     const r = await U.setupUq({ workspace: f.workspace || '~/Projects', workspaceGiven: !!f.workspace, hours: f.hours || 1, hoursGiven: !!f.hours, off: !!f.off, dataDir: dir, env });
-    if (f.json) json(r); else { r.done.forEach((l) => out(l)); if (r.error) err(`gutcheck: ${r.error}`); }
+    if (f.json) json(r); else { r.done.forEach((l) => out(l)); if (r.error) err(`gutcheck: ${r.error}`); require('./cli-agents').staleOffer(dir, env).forEach((l) => out(l)); }
     return r.ok ? 0 : 1;
   }
 

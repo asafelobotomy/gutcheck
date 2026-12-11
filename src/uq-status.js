@@ -42,7 +42,8 @@ function repoRow(r) {
 }
 
 // results: the workspace scan's results. roots: every workspace folder this status covers.
-function buildStatus(root, results, { now = Date.now(), deep = false, extraRoots = [] } = {}) {
+// rate: github.getRate() at the end of the scan (remaining REST calls and their reset, for `gutcheck status`).
+function buildStatus(root, results, { now = Date.now(), deep = false, extraRoots = [], rate = null } = {}) {
   const list = (results || []).filter(Boolean);
   const ok = list.filter((r) => !r.error);
   const all = ok.flatMap((r) => (r.findings || []).map((f) => ({ r, f })));
@@ -67,6 +68,7 @@ function buildStatus(root, results, { now = Date.now(), deep = false, extraRoots
     readyPrs: ok.reduce((n, r) => n + (r.findings || []).filter((f) => /^pr-ready-/.test(f.id)).length, 0),
     github: ok.some((r) => r.remote && !r.remote.unreachable && Array.isArray(r.prs)),
     attention, security,
+    rate: rate && rate.core ? { core: { remaining: rate.core.remaining, limit: rate.core.limit, reset: rate.core.reset } } : null,
     repos: list.map(repoRow),
   };
 }

@@ -4,6 +4,18 @@ All notable changes to GutCheck. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Added
+
+- `gutcheck fix --all <finding|action> [key=value...]`: the same fix in every repo that has that finding (an action: every repo), in one preview. Repos where it cannot apply stay in the list as skipped, with the reason (no admin permission, code scanning on a private repo without Advanced Security, already on, no GitHub remote); dangerous fixes and fixes that run a repo's own code are never planned in bulk. `--yes` runs it repo by repo with a result for each, and one failure does not stop the rest. Agents get the same with `gutcheck_plan` `{ all: true, finding }` (still read-only unless `--allow-actions`), and the Workspace overview has **Fix in all N repos…** on a finding group, reviewed in the usual dialog.
+- Bulk runs are paced by the GitHub API rate limit: before each repo that calls the API, GutCheck checks the core calls left, waits for a reset under 15 minutes away, or stops with a message saying when to run the rest. `gutcheck status` shows the core calls left at the last scan and the reset time.
+- `gutcheck report <repo> --cached` builds the report from the last scan without scanning again (each workspace scan now stores it in the data folder, readable by you only). `--agent` starts the report with a short brief for a coding agent fixing that repo: a branch and one draft PR, no GitHub settings or merges, no secrets, follow sibling repos. The MCP server offers the same as the prompt `fix_repo`, and `gutcheck_report` takes `agent` and `cached`.
+- Stale MCP registrations: when an agent still runs an older unpacked GutCheck than the one installed, Settings > AI agents names both versions with **Update to X**, and `gutcheck agents usage` and `gutcheck setup` say so. `gutcheck agents update [--yes]` (from the AppImage) re-registers them, keeping `--allow-actions`.
+
+### Changed
+
+- Turning on auto-delete of merged branches now warns, in the finding, the report and the plan, that workflows which check out a PR's branch after the merge fail once the branch is deleted.
+- Enabling CodeQL default setup is refused, with the reason, on a private repo without Advanced Security (GitHub refuses it there) and when it is already on.
+
 ## [0.35.1] - 2026-12-11
 
 - **Settings page looks like uQ's own.** Every setting row has an icon, and "Open GutCheck" moves from the Last scan card's buttons into the page header. The page test stubs are the uq-pagetest 1.1.0 ones, whose SettingRow takes iconName.

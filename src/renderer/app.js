@@ -213,6 +213,11 @@ async function runActions(items, { ask = true, lead = [], hold = null } = {}) {
   const good = plans.filter((p) => p.ok);
   if (bad.length && !good.length) return toast(bad.map((p) => (p.repoName ? p.repoName + ': ' : '') + p.error).join('\n'), bad.every((p) => p.nothing) ? '' : 'bad');
   if (bad.length) toast(`Could not plan ${bad.length} change${bad.length === 1 ? '' : 's'}:\n` + bad.map((p) => `${p.repoName || '?'}: ${p.error}`).join('\n'));
+  return applyPlanned(good, { lead, hold });
+}
+
+// Review planned changes in the usual dialog, then run the ticked ones (also the overview's bulk fix).
+async function applyPlanned(good, { lead = [], hold = null } = {}) {
   const chosen = await confirmPlans(good, { lead, hold });
   if (!chosen || !chosen.length) return;
   const gen = state.gen;

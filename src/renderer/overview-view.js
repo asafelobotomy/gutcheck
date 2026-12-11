@@ -42,7 +42,7 @@ function renderOverview() {
     bulkOk(g) ? UI.tick(ovPick, groupKey(g), renderOverview, `Select: ${g.title}`) : h('span', { class: 'pickgap', title: 'Fix these one repo at a time' }),
     h('span', { class: 'n ' + sevClass(g.sev), title: `${plural(g.repos.length, 'repo')} affected` }, g.repos.length),
     h('div', { class: 'grow' }, h('div', { class: 'rtitle' }, g.title, h('span', { class: 'pill' }, g.cat)), repoChips(g)),
-    bulkOk(g) ? btn(`Fix all ${g.fixes.length}…`, () => runActions(g.fixes, { ask: false, hold: FixAll.automatic })) : null);
+    bulkOk(g) ? btn(`Fix all ${g.fixes.length}…`, () => runActions(g.fixes, { ask: false, hold: FixAll.automatic })) : everywhereOk(g) ? btn(`Fix in all ${g.repos.length} repos…`, () => fixEverywhere(g)) : null);
   put(d, ...head,
     h('div', { class: 'listhead' }, UI.tickAll(ovPick, bulkable.map(groupKey), renderOverview, 'Select every issue that can be fixed in bulk'),
       UI.segmented([{ value: 'all', label: 'All', count: list.length }, { value: 'error', label: 'Errors', count: c.error, dot: 'err' }, { value: 'warn', label: 'Warnings', count: c.warn, dot: 'warn' }, { value: 'info', label: 'Notes', count: c.info, dot: 'info' }],
@@ -54,6 +54,18 @@ function renderOverview() {
     }),
     shown.length ? null : h('p', { class: 'empty' }, 'No issues match the filter.'));
   d.scrollTop = top;
+}
+
+// Same finding id in several repos, each with a fix, that the simple bulk list does not cover (GitHub
+// settings, files...): planned per repo in the main process; repos where it can't apply are listed.
+const everywhereOk = (g) => g.id && g.repos.length > 1 && g.fixes.some(Boolean);
+async function fixEverywhere(g) {
+  if (state.readOnly) return toast('Read-only mode is on. Untick "Read-only" in the header to make changes.', 'bad');
+  const b = await window.api.planBulk(g.id);
+  if (!b.ok) return toast(b.error, 'bad');
+  const skipped = b.skipped.map((x) => `Skipped ${x.repo}: ${x.reason}`);
+  if (!b.plans.length) return toast(skipped.join('\n') || 'Nothing to fix.', b.skipped.every((x) => x.nothing) ? '' : 'bad');
+  return applyPlanned(b.plans, { lead: [`${b.title}.`, ...skipped], hold: FixAll.automatic });
 }
 
 const histView = { status: 'all', q: '' };

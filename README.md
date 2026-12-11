@@ -280,6 +280,9 @@ gutcheck report my-repo                  # the Markdown fix plan
 gutcheck fix my-repo git-dirty message="Save work"         # preview the exact commands
 gutcheck fix my-repo git-dirty message="Save work" --yes   # run them
 gutcheck fix my-repo all                 # every fix for the repo, in run order, and the choices left to you
+gutcheck fix --all no-auto-delete        # the same fix in every repo with that finding; skipped ones say why
+gutcheck report my-repo --cached --agent # the fix plan from the last scan, with a brief for a coding agent
+gutcheck agents update --yes             # re-register agents that still run an older GutCheck
 gutcheck agents usage                    # skills, plugins and MCP servers nobody used (reads only tool names)
 gutcheck new --notify                    # only what is new since the last scan, as a desktop notification
 gutcheck ignore my-repo no-topics "internal tool"           # accept a finding, with the reason
@@ -291,7 +294,7 @@ gutcheck help fix                        # one command's help
 gutcheck --help
 ```
 
-The CLI and the server share the app's data folder, so they use the same settings (workspace folder, Read-only switch, quality settings), History and trends. Each CLI command scans again, but the MCP server keeps its scan between calls.
+The CLI and the server share the app's data folder, so they use the same settings (workspace folder, Read-only switch, quality settings), History and trends. Each CLI command scans again (except `status` and `report --cached`, which read the last scan), but the MCP server keeps its scan between calls. A bulk fix checks the GitHub API rate limit before each repo: it waits for a reset that is less than 15 minutes away, or stops and says when to run the rest; `gutcheck status` shows the calls left at the last scan.
 
 ## Agent usage and health
 
