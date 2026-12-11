@@ -243,6 +243,7 @@ async function main(argv, { out: rawOut = (s) => process.stdout.write(s + '\n'),
       }
       out(`${plan.title}  (risk: ${plan.risk}, ${plan.repo})`);
       plan.commands.forEach((c) => out(`  $ ${c}`));
+      (plan.previews || []).forEach((d) => out(`\n${d.replace(/^/gm, '    ')}\n`)); // a file's content or the exact diff
       (plan.warnings || []).forEach((w) => out(`  ! ${w}`));
       if (plan.undo) out(`  undo: ${plan.undo}`);
       if (!f.yes) { out('\nNothing was run. Add --yes to run exactly these commands.'); return 0; }

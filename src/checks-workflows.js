@@ -16,7 +16,9 @@ function checkWorkflowAudits(s, now = new Date()) {
   if (!w || !w.files || !x) return [];
   const out = [];
   const sec = (id, severity, title, detail) => out.push({ id, category: 'Actions security', severity, title, detail });
-  const up = (id, title, detail, severity = 'info') => out.push({ id, category: 'Actions upkeep', severity, title, detail });
+  const up = (id, title, detail, severity = 'info', extra = {}) => out.push({ id, category: 'Actions upkeep', severity, title, detail, ...extra });
+  // The PR-based fix (actions-edit.js) needs a GitHub remote to push to.
+  const harden = (part) => (s.remote && !s.remote.unreachable ? { fix: { type: 'workflow-harden', label: 'Open a draft PR…', parts: [part] } } : {});
   const files = (xs) => [...new Set(xs.map((e) => e.file))];
 
   // Perishable: delete this block (and PR_TARGET_BLOCK) once the change is old news.
@@ -29,7 +31,7 @@ function checkWorkflowAudits(s, now = new Date()) {
   if (x.persist.length) {
     const art = x.persist.filter((p) => p.artifacts);
     out.push({ id: 'wf-persist-credentials', category: 'Actions security', severity: art.length ? 'warn' : 'info', title: `${plural(x.persist.length, 'checkout')} keep the git token on disk`,
-      detail: `${at(x.persist)}. actions/checkout leaves the token in .git/config unless persist-credentials is false${art.length ? `; ${art.length === 1 ? 'one of these jobs' : 'some of these jobs'} also upload${art.length === 1 ? 's' : ''} artifacts, which can carry it out` : ''}. Add "with: persist-credentials: false" to steps that never push.` });
+      detail: `${at(x.persist)}. actions/checkout leaves the token in .git/config unless persist-credentials is false${art.length ? `; ${art.length === 1 ? 'one of these jobs' : 'some of these jobs'} also upload${art.length === 1 ? 's' : ''} artifacts, which can carry it out` : ''}. Add "with: persist-credentials: false" to steps that never push.`, ...harden('persist-credentials') });
   }
   if (x.secretsInherit.length) {
     const ext = x.secretsInherit.filter((e) => e.external);
@@ -42,8 +44,8 @@ function checkWorkflowAudits(s, now = new Date()) {
   if (x.retired.length) up('actions-retired-runner', `${plural(x.retired.length, 'job')} use a retired runner image`, `${list(x.retired.map((r) => `${r.file}:${r.line} ${r.label}`), 4)}. GitHub has retired these images, so jobs on them never start. Move to ${x.retired[0].use}.`, 'warn');
   if (x.node20.length) up('actions-node20', `${plural(x.node20.length, 'action')} still run on Node 20 or older`, `${list([...new Set(x.node20.map((n) => n.uses))], 5)}. GitHub removed Node 20 from Actions on ${long(NODE20_UNTIL)} and runs JavaScript actions on Node 24, so these versions can fail. Update to a release that declares node24 (from the action's own releases).`, 'warn');
   if (x.deprecated.length) up('actions-deprecated-commands', 'Workflow uses deprecated ::set-output or ::save-state commands', `${at(x.deprecated)}. Write "name=value" to the $GITHUB_OUTPUT (or $GITHUB_STATE) file instead.`);
-  if (x.noTimeout.length) up('actions-no-timeout', `${plural(x.noTimeout.length, 'job')} without timeout-minutes`, `${list(x.noTimeout.map((j) => `${j.file} (${j.job})`), 4)}. The default is 360 minutes, so a hung job burns up to six hours of runner time. Add a timeout-minutes that fits the job.`);
-  if (x.noConcurrency.length) up('actions-no-concurrency', `${plural(x.noConcurrency.length, 'pull request workflow')} without concurrency`, `${list(x.noConcurrency.map((c) => c.file), 4)}. Each push to a PR starts a new run while the old one keeps going. A concurrency group with cancel-in-progress: true stops the superseded runs.`);
+  if (x.noTimeout.length) up('actions-no-timeout', `${plural(x.noTimeout.length, 'job')} without timeout-minutes`, `${list(x.noTimeout.map((j) => `${j.file} (${j.job})`), 4)}. The default is 360 minutes, so a hung job burns up to six hours of runner time. Add a timeout-minutes that fits the job.`, 'info', harden('timeouts'));
+  if (x.noConcurrency.length) up('actions-no-concurrency', `${plural(x.noConcurrency.length, 'pull request workflow')} without concurrency`, `${list(x.noConcurrency.map((c) => c.file), 4)}. Each push to a PR starts a new run while the old one keeps going. A concurrency group with cancel-in-progress: true stops the superseded runs.`, 'info', harden('concurrency'));
   return out;
 }
 
