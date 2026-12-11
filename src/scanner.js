@@ -11,7 +11,7 @@ const { collectDrift } = require('./manifest-drift');
 const { applyPolicy, repoPolicy } = require('./policy');
 const { collectHygiene } = require('./hygiene');
 const { collectGitState } = require('./git-state');
-const { collectLocalOnly } = require('./local-only');
+const { collectLocalOnly, nestedClones } = require('./local-only');
 const gh = require('./github');
 const { scanAgents } = require('./agents');
 const { lockVersions, superseded } = require('./dependabot-prs');
@@ -63,6 +63,7 @@ async function collectGit(dir) {
   // A failed status (refused, or a filter that would not run) must not look like a clean repo.
   if (!st.ok) throw new Error(`git status failed: ${(st.stderr || '').trim().split('\n').pop().slice(0, 200)}`);
   const g = { branch: null, detached: false, upstream: null, ahead: 0, behind: 0, dirty: 0, untracked: 0, branches: [], remoteBranches: [], mergedBranches: [] };
+  const untrackedDirs = [];
   for (const line of st.stdout.split('\n')) {
     if (line.startsWith('# branch.head ')) {
       const head = line.slice(14);
@@ -77,9 +78,13 @@ async function collectGit(dir) {
       }
     } else if (line && !line.startsWith('#')) {
       g.dirty++;
-      if (line.startsWith('? ')) g.untracked++;
+      if (line.startsWith('? ')) { g.untracked++; untrackedDirs.push(line.slice(2)); }
     }
   }
+  // A clean clone of another repo sitting untracked in this one is not uncommitted work.
+  g.nestedClones = await nestedClones(dir, untrackedDirs);
+  g.dirty -= g.nestedClones.length;
+  g.untracked -= g.nestedClones.length;
   // lstrip=2, not :short: with a tag of the same name, :short gives "heads/<branch>".
   const refs = await git(['for-each-ref', '--format=%(refname:lstrip=2)\t%(committerdate:iso-strict)', 'refs/heads'], { cwd: dir });
   g.branches = refs.stdout
