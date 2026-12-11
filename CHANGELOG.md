@@ -4,6 +4,12 @@ All notable changes to GutCheck. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Fixed
+
+- **Release checks read the default branch.** `release-version-behind`, `release-untagged` and `changelog-stale` no longer read an old feature branch or a checkout that is behind its upstream: they read `origin/<default>` instead and say so in the finding, and are skipped when the default branch cannot be told.
+- **PR checks that already fail on the default branch.** A PR whose failing checks also fail on the default branch's latest commit is a warning that says it did not cause them, not an error.
+- **Nested clones are not uncommitted work.** An untracked folder that is a clean clone of another repo no longer counts as uncommitted or untracked, and the rescue copy leaves it out. It shows as an info finding naming its remote, with advice to exclude or remove it.
+
 ## [0.35.1] - 2026-12-11
 
 - **Settings page looks like uQ's own.** Every setting row has an icon, and "Open GutCheck" moves from the Last scan card's buttons into the page header. The page test stubs are the uq-pagetest 1.1.0 ones, whose SettingRow takes iconName.
