@@ -291,7 +291,7 @@ function createEngine(opts = {}) {
       if (stopped.has(resolved[k].dir)) plans[k] = { ok: false, repoName: p.repoName, error: `Not planned: an earlier fix for ${p.repoName || 'this repo'} was refused. Sort that out, then plan again.` };
       else if (!p.ok && !p.nothing) stopped.add(resolved[k].dir);
     });
-    const pub = (p) => (p.ok ? { ok: true, token: p.token, repo: p.repoName, title: p.title, risk: p.risk, commands: p.display.map((d) => d.text), warnings: p.warnings, undo: p.undo, note: p.note, confirmName: p.confirmName, ...(p.runsRepoCode ? { runsRepoCode: true } : {}) } : p);
+    const pub = (p) => (p.ok ? { ok: true, token: p.token, repo: p.repoName, title: p.title, risk: p.risk, commands: p.display.map((d) => d.text), ...(p.display.some((d) => d.preview) ? { previews: p.display.filter((d) => d.preview).map((d) => d.preview) } : {}), warnings: p.warnings, undo: p.undo, note: p.note, confirmName: p.confirmName, ...(p.runsRepoCode ? { runsRepoCode: true } : {}) } : p);
     // Fix all never runs the repo's own hooks or drivers on its own: those plans come back in `held`,
     // without a token, so a caller cannot apply them from this answer. Planning the one action
     // explicitly ({ repo, action }) still returns a token, with the warning.

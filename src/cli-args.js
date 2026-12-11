@@ -157,7 +157,7 @@ function commandHelp(cmd) {
 }
 
 // key=value pairs for fix: numbers and booleans are converted, a,b,c becomes a list for list params.
-const LIST_PARAMS = new Set(['branches', 'paths', 'entries', 'hashes']);
+const LIST_PARAMS = new Set(['branches', 'paths', 'entries', 'hashes', 'parts']);
 function parseValue(k, v) {
   if (LIST_PARAMS.has(k)) return v.split(',').map((x) => x.trim()).filter(Boolean);
   if (v === 'true' || v === 'false') return v === 'true';

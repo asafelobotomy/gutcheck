@@ -103,4 +103,4 @@ function auditExtra(lines, run, untrusted) {
   return out;
 }
 
-module.exports = { auditExtra, jobBlocks };
+module.exports = { auditExtra, jobBlocks, stepRange };

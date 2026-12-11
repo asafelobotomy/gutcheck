@@ -32,6 +32,9 @@ const ACTION_CATALOG = {
   'gitignore-append': { about: 'Append known-safe rules to .gitignore', params: { entries: 'array of rules from a clutter finding' } },
   'permissions-prune': { about: 'Remove permission rules from .claude/settings.local.json (shown redacted, backed up outside the repo)', params: { hashes: 'array of rule hashes from an AI agents finding' } },
   'split-instructions': { about: 'Move the largest sections of an instruction file into docs/agents/ with pointers (every line kept)', params: { file: '"CLAUDE.md", ".claude/CLAUDE.md" or "AGENTS.md"' } },
+  'workflow-harden': { about: 'Open a draft PR that adds job timeouts (about 3x recent run time), PR concurrency and persist-credentials: false to the workflows on the default branch (line edits, comments kept; the checkout is not touched)', params: { parts: 'optional: array of "timeouts", "concurrency", "persist-credentials" (default all three)' } },
+  'dependabot-groups': { about: 'Open a draft PR that adds a minor-and-patch group and a 7-day cooldown to each .github/dependabot.yml entry missing them', params: {} },
+  'changelog-from-tags': { about: 'Open a draft PR with a CHANGELOG.md (Keep a Changelog) drafted from the version tags and the commit subjects between them', params: {} },
   'lsp-setup': { about: 'Install or turn on a Claude Code LSP plugin and its language server', params: { plugin: 'plugin name from an AI agents finding, e.g. "rust-analyzer-lsp"' } },
 };
 
