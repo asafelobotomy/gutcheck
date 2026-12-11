@@ -18,6 +18,7 @@ const uqStatus = require('./uq-status');
 const FixAll = require('./renderer/fix-all');
 const { createSecretsCtl } = require('./secrets-ctl');
 const { engineSecrets, SECRET_TYPES, MCP_REFUSAL } = require('./secrets-glue');
+const { engineGitHub } = require('./engine-github');
 
 const DANGER_OFF = 'This is a dangerous action. An agent can run it only when GutCheck\'s MCP server was started with --allow-danger as well as --allow-actions; otherwise ask the user to run it in the GutCheck app or with the gutcheck command.';
 const OFF = 'Actions are turned off: start GutCheck with --allow-actions to plan and apply changes. Everything else works read-only.';
@@ -84,6 +85,7 @@ function createEngine(opts = {}) {
   const via = opts.via || 'cli';
   // Secret files: a read for everyone; backup, verify and skip for the CLI only (MCP is refused).
   const secrets = engineSecrets({ service, via, readOnly: () => !!store.load().readOnly, ensure: (o) => ensure(o) });
+  const github = engineGitHub({ ws, known, ensure: (o) => ensure(o), allowActions, readOnly: () => !!store.load().readOnly, audit: (e) => appendAudit(auditFile, { ...e, via }), run: opts.githubRun });
 
   // Scan a workspace (default: the folder last scanned from the command line or MCP, else the app's).
   // Concurrent calls for the same folder share one scan; another folder waits for it, then scans.
@@ -364,7 +366,7 @@ function createEngine(opts = {}) {
 
   const history = ({ limit = 50 } = {}) => ({ ok: true, entries: readAudit(auditFile, Math.max(1, Math.min(500, limit))) });
 
-  return { scan, single, repos, findings, localOnly, repoDetail, remote, report, clutter, quality, tests, workspace, plan, apply, history, fresh, ignore, ignored, drift, agentUsage, secrets: secrets.list, secretsPlan: secrets.plan, secretsApply: secrets.apply, secretsVerify: secrets.verify, secretsSkip: secrets.skip, actions: () => ({ ok: true, actions: ACTION_CATALOG }), dataDir: dir, allowActions, allowDanger: !!opts.allowDanger };
+  return { scan, single, repos, findings, localOnly, repoDetail, remote, report, clutter, quality, tests, workspace, plan, apply, history, fresh, ignore, ignored, drift, agentUsage, secrets: secrets.list, secretsPlan: secrets.plan, secretsApply: secrets.apply, secretsVerify: secrets.verify, secretsSkip: secrets.skip, github, actions: () => ({ ok: true, actions: ACTION_CATALOG }), dataDir: dir, allowActions, allowDanger: !!opts.allowDanger };
 }
 
 module.exports = { createEngine, dataDir, ACTION_CATALOG, brief };
