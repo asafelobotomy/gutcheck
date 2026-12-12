@@ -4,6 +4,10 @@ All notable changes to GutCheck. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Added
+
+- **Hand off what GutCheck cannot fix.** A new `issue-handoff` action opens one GitHub issue per repo with the findings GutCheck has no fix for (and, on a repo that is not cloned here, the ones whose fix changes files): the Copy for LLM steps with their reasons and sources, under coding-agent ground rules (a branch and one draft PR, no settings changes or merges, no secrets). Findings about this machine stay out, and on a public repo so do exploitable security findings; local folder paths are removed. Running it again edits the same open issue. `agent=copilot` assigns the issue to Copilot's coding agent with the default branch as its base; `agent=claude` asks `@claude` in the issue. In the app it is **Hand off the rest…** on a repo's Issues tab; on the command line `gutcheck fix <repo> issue-handoff` or `fix --all issue-handoff`; for agents `gutcheck_plan`.
+
 ## [0.36.0] - 2026-12-11
 
 ### Added

@@ -37,6 +37,7 @@ const ACTION_CATALOG = {
   'workflow-harden': { about: 'Open a draft PR that adds job timeouts (about 3x recent run time), PR concurrency and persist-credentials: false to the workflows on the default branch (line edits, comments kept; the checkout is not touched)', params: { parts: 'optional: array of "timeouts", "concurrency", "persist-credentials" (default all three)' } },
   'dependabot-groups': { about: 'Open a draft PR that adds a minor-and-patch group and a 7-day cooldown to each .github/dependabot.yml entry missing them', params: {} },
   'changelog-from-tags': { about: 'Open a draft PR with a CHANGELOG.md (Keep a Changelog) drafted from the version tags and the commit subjects between them', params: {} },
+  'issue-handoff': { about: 'Open (or update) one GitHub issue listing the findings GutCheck cannot fix by itself, with steps, sources and coding-agent ground rules (machine-only findings left out; security findings left out on public repos)', params: { agent: 'optional: "none" (default), "copilot" (assigns Copilot\'s coding agent, which opens a draft PR) or "claude" (asks @claude, needs the Claude GitHub app)' } },
   'lsp-setup': { about: 'Install or turn on a Claude Code LSP plugin and its language server', params: { plugin: 'plugin name from an AI agents finding, e.g. "rust-analyzer-lsp"' } },
 };
 

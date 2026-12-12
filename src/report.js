@@ -353,4 +353,4 @@ function buildReport({ repos, clutter = new Map(), quality = new Map(), tests = 
   return out.join('\n');
 }
 
-module.exports = { buildReport };
+module.exports = { buildReport, stepsFor, renderSteps };

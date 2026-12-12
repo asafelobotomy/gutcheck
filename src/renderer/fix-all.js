@@ -81,7 +81,7 @@
 
   // Repos that are on GitHub but not cloned here: only fixes made through the GitHub API run on them
   // (gh names the repo, so no folder is needed). Fixes that change files or local git need a clone.
-  const API_ACTIONS = new Set(['pr-merge', 'pr-close', 'pr-ready', 'pr-ready-merge', 'run-approve', 'run-rerun', 'protect-branch', 'protect-tags', 'actions-settings', 'security-enable', 'repo-edit', 'repo-archive', 'pr-create', 'delete-remote']);
+  const API_ACTIONS = new Set(['pr-merge', 'pr-close', 'pr-ready', 'pr-ready-merge', 'run-approve', 'run-rerun', 'protect-branch', 'protect-tags', 'actions-settings', 'security-enable', 'repo-edit', 'repo-archive', 'pr-create', 'delete-remote', 'issue-handoff']);
   const REMOTE_FILE_FIX = 'This fix changes files or local git, and the repo is not cloned in this workspace. Clone it to fix this; fixes as pull requests come in a later version.';
   const REMOTE_NOTE = 'Not cloned in this workspace: GitHub fixes (pull requests, CI, protection, security and repository settings) run here; fixes that change files need a clone for now.';
   const REMOTE_SKIP = 'changes files; the repo is not cloned here';

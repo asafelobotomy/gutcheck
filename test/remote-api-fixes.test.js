@@ -33,8 +33,8 @@ const API = [
 ];
 
 test('API_ACTIONS is the allowlist from the spec', () => {
-  // repo-archive, pr-create and delete-remote: remote-branches.test.js.
-  assert.deepEqual([...FixAll.API_ACTIONS].sort(), [...API.map((a) => a.type), 'repo-archive', 'pr-create', 'delete-remote'].sort());
+  // repo-archive, pr-create and delete-remote: remote-branches.test.js; issue-handoff: issue-handoff.test.js.
+  assert.deepEqual([...FixAll.API_ACTIONS].sort(), [...API.map((a) => a.type), 'repo-archive', 'pr-create', 'delete-remote', 'issue-handoff'].sort());
 });
 
 for (const a of API) {
