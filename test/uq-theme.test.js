@@ -129,7 +129,9 @@ test('renderer: an injection attempt is rejected, valid values kept', async () =
 
 test('the page loads the vendored module and maps uQ onto GutCheck\'s colours', async () => {
   const { VERSION } = await import('../src/vendor/uq-tokens/uq-tokens.js');
-  assert.equal(VERSION, '1.0.0');
+  // The version uq/native.toml pins (scripts/check-uq-native.sh checks the file itself).
+  const pinned = fs.readFileSync(path.join(__dirname, '..', 'uq', 'native.toml'), 'utf8').match(/\[uq-tokens\]\s*version = "([0-9.]+)"/)[1];
+  assert.equal(VERSION, pinned);
   const html = fs.readFileSync(path.join(RENDERER, 'index.html'), 'utf8');
   for (const ref of ['../vendor/uq-tokens/uq-tokens.css', 'uq-theme.css', 'uq-theme.mjs']) {
     assert.ok(html.includes(`"${ref}"`), ref);
