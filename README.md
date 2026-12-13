@@ -379,7 +379,7 @@ npm run screenshots   # rebuild docs/images from a made-up demo workspace (needs
 
 [AGENTS.md](AGENTS.md) describes the layout and the rules every change follows (read-only scans, plan, preview, apply, files under 400 lines). [CONTRIBUTING.md](CONTRIBUTING.md) covers pull requests, and [docs/sources.md](docs/sources.md) where each check comes from.
 
-`src/vendor/uq-tokens/` is vendored from uQ's `web/uq-tokens` (`uq-tokens.js` unchanged; `uq-tokens.css` holds GutCheck's palette as fallbacks; `package.json` there only marks it as an ES module for the tests). To update it, copy the new `uq-tokens.js` over it and bump the version pinned in the `check:uq-tokens` script; CI fails when the two differ.
+`src/vendor/uq-tokens/` is vendored from uQ's `web/uq-tokens` (`uq-tokens.js` unchanged; `uq-tokens.css` holds GutCheck's palette as fallbacks; `package.json` there only marks it as an ES module for the tests). It and the other uQ kits GutCheck copies (the 400-line check `scripts/check-loc.sh`, `uq/pages/gutcheck/uq-page.js` and the page test kit in `tests/uq/`) are listed with their versions in `uq/native.toml`; `scripts/check-uq-native.sh --sync <uQ checkout>` updates them and `npm run check:uq-native` (in CI) fails when a copy differs from its pinned version.
 
 `package.json` has an `overrides` entry that lifts only the vulnerable `minimatch` versions (7.0.0 to 11.0.3, a glob-pattern DoS in build tooling) to a patched 11.x. Older majors that `glob` and `asar` need are left alone, because they are not affected and 11.x is not API-compatible with them. Remove it once `electron-builder` updates; `npm audit` should stay at 0 and `npm ls minimatch` should show nothing invalid.
 
