@@ -25,7 +25,13 @@ Once the release workflow has published `v$pkgver`:
    cd ~/aur/gutcheck-bin && git add PKGBUILD .SRCINFO && git commit -m "Update to $pkgver" && git push
    ```
 
-Expected `namcap` output: one error, "ELF files outside of a valid path ('opt/')", which is
-normal for a prebuilt Electron app. Also expected are warnings for the setuid `chrome-sandbox`,
-unstripped Electron libraries, unused `libdl`/`libpthread` and implicitly satisfied X11 and
-udev libraries, plus "x86_64 should be $CARCH" because the release asset name contains it.
+Expected `namcap` output: two errors.
+
+- "ELF files outside of a valid path ('opt/')", which is normal for a prebuilt Electron app.
+- "Dependency qt6-declarative detected and not included", from the uQ `.qml` files (bar widget and
+  Settings page). Only uQ reads them, so the package does not depend on Qt.
+
+Also expected are warnings for the setuid `chrome-sandbox`, unstripped Electron libraries, unused
+`libdl`/`libpthread`, implicitly satisfied X11 and udev libraries, the `org.uq.settings` QML module,
+and `git` and `github-cli` that "may not be needed" (GutCheck runs them), plus "x86_64 should be
+$CARCH" because the release asset name contains it.
