@@ -143,6 +143,9 @@ function createService({ known, settings, audit, trash, clipboard = { writeText(
         if (!entry || entry.expires < started) { out.push({ ok: false, error: `Plan expired (plans last ${Math.round(planTtl / 60000)} minutes). Plan it again and review it.` }); continue; }
         const p = entry.plan;
         if (failed.has(p.repoPath) && !p.outsideRepo) { out.push({ ok: false, skipped: true, repoName: p.repoName, title: p.title, error: 'Skipped: an earlier change to this repo failed, so the rest did not run.' }); continue; }
+        // opts.signal: the caller gave up (an MCP client's cancel). Nothing further starts.
+        const cancelled = () => !!(opts.signal && opts.signal.aborted) && !!out.push({ ok: false, skipped: true, repoName: p.repoName, title: p.title, error: 'Cancelled: this change did not run.' });
+        if (cancelled()) continue;
         if (paced && usesGh(p) && p.repoPath !== pacedRepo) {
           if (!paceStop) {
             pacedRepo = p.repoPath;
@@ -151,6 +154,7 @@ function createService({ known, settings, audit, trash, clipboard = { writeText(
           }
           if (paceStop) { out.push({ ok: false, skipped: true, repoName: p.repoName, title: p.title, error: paceStop }); continue; }
         }
+        if (cancelled()) continue; // the wait for the rate limit can be long
         if (p.confirmName && !(opts.confirm && opts.confirm[token] === p.confirmName)) { note({ ok: false, repoName: p.repoName, title: p.title, error: `This is a dangerous action: confirm it by passing the repo name "${p.confirmName}" for this token.` }, p); continue; }
         if (!known.has(p.repoPath)) { note({ ok: false, repoName: p.repoName, title: p.title, error: 'This repo is no longer in the scanned workspace.' }, p); continue; }
         if (settings().readOnly) { note({ ok: false, repoName: p.repoName, title: p.title, error: 'Read-only mode is on.' }, p); continue; }
@@ -191,7 +195,7 @@ function createService({ known, settings, audit, trash, clipboard = { writeText(
   const nameOf = (d) => (known.get(d) && known.get(d).source === 'remote' ? known.get(d).name : path.basename(d));
 
   // Read-only. `dirs` (optional) limits the scan to those repos, otherwise every known repo.
-  async function clutterScan(dirs) {
+  async function clutterScan(dirs, { onProgress } = {}) {
     if (clutterScanning) return { ok: false, error: 'A clutter scan is already running' };
     const targets = readable(dirs);
     if (!targets.length) return { ok: false, error: 'Scan a workspace first.' };
@@ -199,6 +203,7 @@ function createService({ known, settings, audit, trash, clipboard = { writeText(
     try {
       const repos = [];
       for (const d of targets) {
+        if (onProgress && repos.length) onProgress(repos.length, targets.length, nameOf(d), `Checking ${nameOf(d)}`);
         try {
           repos.push({ path: d, name: nameOf(d), ...(await scanClutter(repoDir(known.get(d)))) });
         } catch (e) {
@@ -222,7 +227,7 @@ function createService({ known, settings, audit, trash, clipboard = { writeText(
   }
 
   // Read-only code-quality scan (file length, magic numbers, secrets, markers...). `dirs` limits it to those repos.
-  async function qualityScan(dirs) {
+  async function qualityScan(dirs, { onProgress } = {}) {
     if (qualityScanning) return { ok: false, error: 'A code-quality scan is already running' };
     const targets = readable(dirs);
     if (!targets.length) return { ok: false, error: 'Scan a workspace first.' };
@@ -231,6 +236,7 @@ function createService({ known, settings, audit, trash, clipboard = { writeText(
       const cfg = qualitySettings();
       const repos = [];
       for (const d of targets) {
+        if (onProgress && repos.length) onProgress(repos.length, targets.length, nameOf(d), `Checking ${nameOf(d)}`);
         try { repos.push({ path: d, name: nameOf(d), ...(await scanQuality(repoDir(known.get(d)), cfg)) }); } catch (e) { repos.push({ path: d, name: nameOf(d), error: String(e.message || e), advice: [], files: 0, lines: 0, loc: { max: cfg.maxLines, overCount: 0, over: [], largest: [] }, magic: { total: 0, files: [], repeated: [], reuse: [], constants: { files: [], definitions: 0 } }, markers: { total: 0, items: [] }, secretCount: 0, debugCount: 0, languages: [] }); }
       }
       if (!(Array.isArray(dirs) && dirs.length)) {
@@ -244,7 +250,7 @@ function createService({ known, settings, audit, trash, clipboard = { writeText(
   }
 
   // Read-only test review (static review + existing results). `dirs` limits it to those repos.
-  async function testsScan(dirs) {
+  async function testsScan(dirs, { onProgress } = {}) {
     if (testsScanning) return { ok: false, error: 'A test review is already running' };
     const targets = readable(dirs).filter((d) => known.get(d).source !== 'remote');
     if (!targets.length) return { ok: false, error: 'Scan a workspace first.' };
@@ -252,6 +258,7 @@ function createService({ known, settings, audit, trash, clipboard = { writeText(
     try {
       const repos = [];
       for (const d of targets) {
+        if (onProgress && repos.length) onProgress(repos.length, targets.length, nameOf(d), `Checking ${nameOf(d)}`);
         try { repos.push({ path: d, name: path.basename(d), ...(await scanTests(d)) }); } catch (e) { repos.push({ path: d, name: path.basename(d), error: String(e.message || e), advice: [], stacks: [], runnable: [], results: {}, testCases: 0, testFiles: 0 }); }
       }
       return { ok: true, repos };

@@ -253,21 +253,23 @@ From a source checkout, use `node /path/to/gutcheck/src/cli.js mcp` as the comma
 
 | Tool | What it does |
 |---|---|
-| `gutcheck_overview` | Scan a folder (or reuse the last scan) and list repos worst first, with grade, score, error and warning counts and git state. Scans on first use; sends progress per repo. |
-| `gutcheck_findings` | Every finding, filtered by repo, minimum severity or category, each with its automatic fix if it has one |
-| `gutcheck_repo` | One repo in full: branches, PRs, failed CI runs, findings |
+| `gutcheck_overview` | Scan a folder (or reuse the last scan) and list repos worst first, with grade, score, error and warning counts and git state. Scans on first use; sends progress per repo. Says how old the scan is (`ageMinutes`); `rescan: true` replaces it. |
+| `gutcheck_findings` | Every finding, filtered by repo, finding id (`pr-stale-*` for a family), minimum severity, category or `fixable`, each with its automatic fix if it has one; `offset` reads on |
+| `gutcheck_repo` | One repo in full: branches, PRs, failed CI runs, findings. `rescan: true` reads just that repo again first |
 | `gutcheck_report` | The "Copy for LLM" fix plan in Markdown, for one repo or the workspace |
 | `gutcheck_clutter`, `gutcheck_quality` | The clutter and code-quality scans |
 | `gutcheck_tests` | The test review: missing, skipped and assertion-free tests, CI gaps, coverage and mutation results, and what can be run |
 | `gutcheck_workspace` | Workspace and machine advice, including AI agent settings |
 | `gutcheck_actions` | Every action and its parameters |
 | `gutcheck_plan` | Turn `{ repo, finding }` (the finding's own fix) or `{ repo, action }` into exact commands, with a single-use token. Changes nothing. |
-| `gutcheck_apply` | Run planned tokens exactly as previewed; dangerous plans also need the repo name |
+| `gutcheck_apply` | Run planned tokens exactly as previewed; dangerous plans also need the repo name. Sends progress; cancelling the call stops before the next plan |
 | `gutcheck_history` | Changes GutCheck has made, from the app, the CLI or an agent |
-| `gutcheck_new` | Findings that were not there at the previous scan |
+| `gutcheck_new` | Findings that are not in the stored baseline (`seen.json`), with its date. `rescan: true` scans again and moves the baseline |
 | `gutcheck_drift` | Every repo compared with your baseline, per rule |
 | `gutcheck_ignore` | Ignore a finding with the user's reason, or stop ignoring it (needs `--allow-actions`) |
-| `gutcheck_agent_usage` | Unused skills, plugins and MCP servers and idle permission rules, from transcript tool names (the agent should ask the user first). `live: true` also starts each MCP server to test it and needs `--allow-actions`. Each fix goes to `gutcheck_plan` as `{ agentFix }` |
+| `gutcheck_agent_usage` | Unused skills, plugins and MCP servers and idle permission rules, from transcript tool names (the agent should ask the user first). `live: true` also starts each MCP server to test it and needs `--allow-actions` and `--allow-danger`. Each fix goes to `gutcheck_plan` as `{ agentFix }` |
+
+A result over 48,000 characters loses list entries, not its shape: `cut.leftOut` says which lists were shortened and by how much. A plan is always shown whole or left out together with its token. The server speaks MCP 2026-07-28 (no handshake) and the older revisions from 2024-11-05 on.
 
 The same safety rails apply as in the app. Changes always go plan, then apply, and only the previewed commands run. Tokens are single use and expire after 30 minutes (5 in the app and CLI), long enough for the agent to ask you; each step is still checked again before it runs. The app's **Read-only** switch stops the server too, and the server never changes it. GutCheck never deletes repos, changes visibility, force-pushes or rewrites history. Secret values and `.env` contents never appear in results, and every change is recorded in **History**.
 
@@ -303,7 +305,7 @@ The CLI and the server share the app's data folder, so they use the same setting
 1. **Usage** (always part of the check): reads the last 28 days of Claude Code session transcripts, but only tool names (`mcp__<server>__…`), the skill each Skill call names, typed `/commands`, and Bash commands to test permission rules against. No text is stored, shown or logged.
 2. **Health** (a separate tick box): runs `claude mcp list`, which starts or connects each configured MCP server once to see whether it works. Only each server's name, status and a redacted reason are kept, never its command line or URL. Every run is recorded in History, and Read-only mode turns it off.
 
-Agents can run the same check with the `gutcheck_agent_usage` MCP tool; starting servers through it needs a server started with `--allow-actions`, and its fixes go through `gutcheck_plan` and `gutcheck_apply` like any other.
+Agents can run the same check with the `gutcheck_agent_usage` MCP tool; starting servers through it needs a server started with `--allow-actions` and `--allow-danger`, and its fixes go through `gutcheck_plan` and `gutcheck_apply` like any other.
 
 The result lists enabled plugins nothing used, skills (yours and each repo's) nobody invoked, MCP servers that fail, need you to sign in or were never used, and Bash permission rules that never matched a command. Each comes with its fix (turn off, remove, sign in, remove the rules), previewed like everything else. `gutcheck agents usage` prints the same; add `--live --yes` to check the servers.
 

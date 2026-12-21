@@ -8,7 +8,7 @@ const path = require('node:path');
 const { createService, AGENT_PLAN_TTL } = require('./service');
 const { createSettingsStore } = require('./settings');
 const { appendAudit, readAudit } = require('./audit');
-const { expandHome } = require('./util');
+const { expandHome, serial } = require('./util');
 const { createWorkspaceScanner } = require('./workspace-scan');
 const { createRemoteCache } = require('./remote-cache');
 const { createPolicyStore, driftReport, repoKey, inactiveIgnores } = require('./policy');
@@ -21,6 +21,8 @@ const { engineSecrets, SECRET_TYPES, MCP_REFUSAL } = require('./secrets-glue');
 const { engineGitHub } = require('./engine-github');
 const { writeLastScan, readLastScan } = require('./last-scan');
 const { agentBrief } = require('./agent-brief');
+const { engineRead } = require('./engine-read');
+const { applyTokens, publicPlan, brief } = require('./engine-apply');
 
 const DANGER_OFF = 'This is a dangerous action. An agent can run it only when GutCheck\'s MCP server was started with --allow-danger as well as --allow-actions; otherwise ask the user to run it in the GutCheck app or with the gutcheck command.';
 const OFF = 'Actions are turned off: start GutCheck with --allow-actions to plan and apply changes. Everything else works read-only.';
@@ -32,16 +34,6 @@ const { ACTION_CATALOG } = require('./action-catalog');
 
 // opts: { allowActions: bool, env } . Without allowActions every plan is refused, whatever the app's switch says.
 const READ_ONLY = 'Read-only mode is on in the GutCheck app. The user can turn it off in the app header.';
-
-// A step's output for agents. A successful GitHub API call answers with the whole object it changed
-// (several KB of repository JSON): noise in an agent's context, so it is left out.
-// Failures keep their full output.
-const brief = (x) => {
-  const out = (x.out || '').trim();
-  if (!out) return undefined;
-  if (x.ok && /^gh api\b/.test(x.text || '')) return '(GitHub API response not shown)';
-  return out;
-};
 
 function createEngine(opts = {}) {
   const env = opts.env || process.env;
@@ -74,7 +66,7 @@ function createEngine(opts = {}) {
   const service = createService({
     planTtl: opts.via === 'mcp' ? AGENT_PLAN_TTL : undefined,
     known, settings, audit: (e) => appendAudit(auditFile, { ...e, via: opts.via || 'cli' }),
-    rescan: async (d) => (await ws.refresh(d)) || known.get(d), trendStore,
+    rescan: async (d) => (await ws.refresh(d)) || known.get(d), trendStore, pace: opts.pace,
     updateSettings: (p) => store.update(p && p.quality ? { quality: p.quality } : {}), // headless callers may only change quality settings
     // The secrets controller links nothing from here (the app does); it reads the vault setting, backs up and verifies.
     secretsCtl: createSecretsCtl({ dataDir: dir, settings: store, env, home: env.HOME || os.homedir(), audit: (e) => appendAudit(auditFile, { ...e, via: opts.via || 'cli' }) }),
@@ -82,7 +74,9 @@ function createEngine(opts = {}) {
   });
 
   const remoteCache = (opts.remoteDeps && opts.remoteDeps.cache) || createRemoteCache({ root: path.join(dir, 'remote-cache') });
-  ws = createWorkspaceScanner({ known, service, policy: policy.load, seen, onScanned: (r, results, deep, extraRoots) => { uqStatus.writeStatus(dir, uqStatus.buildStatus(r, results, { deep, extraRoots, rate: require('./github').getRate() })); writeLastScan(dir, r, results); }, remote: { settings: () => store.load().remote, cache: remoteCache, ...(opts.remoteDeps || {}) }, extraRoots: (r) => extrasFor(r, store.load()) });
+  ws = createWorkspaceScanner({ known, service, policy: policy.load, seen, onScanned: (r, results, deep, extraRoots) => { scannedAt = Date.now(); uqStatus.writeStatus(dir, uqStatus.buildStatus(r, results, { deep, extraRoots, rate: require('./github').getRate() })); writeLastScan(dir, r, results); }, remote: { settings: () => store.load().remote, cache: remoteCache, ...(opts.remoteDeps || {}) }, extraRoots: (r) => extrasFor(r, store.load()) });
+  let scannedAt = null; // when the workspace in memory was scanned
+  let recorded = false; // that scan already stored its findings as the baseline for `new`
   let cachedRoot = null; // the workspace of a stored scan loaded by report --cached
   const root = () => ws.root() || cachedRoot;
   const via = opts.via || 'cli';
@@ -99,6 +93,7 @@ function createEngine(opts = {}) {
     if (via === 'mcp') { const no = agentRootRefusal(r, s); if (no) return { ok: false, error: no }; }
     const out = await ws.scan({ root: r || s.cliRoot || s.root || '', deep, recordSeen, onProgress, remote });
     // Never replaces the app's own folder, and an agent's choice is never remembered.
+    if (out.ok) recorded = recordSeen;
     if (out.ok && via !== 'mcp' && out.root !== s.cliRoot) store.update({ cliRoot: out.root });
     return out;
   }
@@ -121,51 +116,7 @@ function createEngine(opts = {}) {
     return { error: `No repo "${ref}" in the scanned workspace (${root()}). Known: ${[...known.values()].map((r) => r.name).sort().join(', ')}.` };
   }
 
-  const summary = (r) => r.error ? { name: r.name, path: r.path, error: String(r.error) } : {
-    name: r.name, path: r.path, grade: r.grade, score: r.score,
-    errors: r.findings.filter((f) => f.severity === 'error').length, warnings: r.findings.filter((f) => f.severity === 'warn').length, info: r.findings.filter((f) => f.severity === 'info').length,
-    branch: r.git && r.git.branch, dirty: r.git && r.git.dirty, ahead: r.git && r.git.ahead, behind: r.git && r.git.behind,
-    remote: r.remote && !r.remote.unreachable ? `${r.remote.owner}/${r.remote.name}` : null,
-    source: r.source === 'remote' ? 'remote' : 'local', partial: r.partial || undefined,
-  };
-  const finding = (r, f) => ({ repo: r.name, id: f.id, severity: f.severity, category: f.category, title: f.title, detail: f.detail, url: f.url || undefined, fix: f.fix ? { ...f.fix, label: undefined } : undefined, fixLabel: f.fix ? f.fix.label : undefined });
-
-  async function repos(o = {}) {
-    const s = await ensure({ onProgress: o.onProgress });
-    if (!s.ok) return s;
-    const list = [...known.values()].map(summary).sort((a, b) => (a.score ?? -1) - (b.score ?? -1));
-    const ok = list.filter((r) => !r.error);
-    return { ok: true, root: root(), count: list.length, averageScore: ok.length ? Math.round(ok.reduce((n, r) => n + r.score, 0) / ok.length) : null, repos: list };
-  }
-
-  async function findings({ repo, severity, category, limit = 200, onProgress } = {}) {
-    const s = await ensure({ onProgress });
-    if (!s.ok) return s;
-    let pool = [...known.values()].filter((r) => !r.error);
-    if (repo) { const x = resolve(repo); if (x.error) return { ok: false, error: x.error }; pool = [x.repo]; }
-    const order = { error: 0, warn: 1, info: 2 };
-    let out = pool.flatMap((r) => r.findings.map((f) => finding(r, f)));
-    if (severity) out = out.filter((f) => order[f.severity] <= (order[severity] ?? 2)); // "warn" means warn and worse
-    if (category) out = out.filter((f) => f.category.toLowerCase() === String(category).toLowerCase());
-    out.sort((a, b) => order[a.severity] - order[b.severity]);
-    return { ok: true, total: out.length, findings: out.slice(0, Math.max(1, Math.min(1000, limit))), categories: [...new Set(pool.flatMap((r) => r.findings.map((f) => f.category)))].sort() };
-  }
-
-  // Repos holding work that exists only on this machine (scan data; read-only).
-  async function localOnly({ onProgress } = {}) {
-    const s = await ensure({ onProgress });
-    if (!s.ok) return s;
-    return { ok: true, repos: [...known.values()].filter((r) => !r.error && r.localOnly && r.localOnly.any).map((r) => ({ repo: r.name, ...r.localOnly })) };
-  }
-
-  async function repoDetail({ repo, onProgress } = {}) {
-    const s = await ensure({ onProgress });
-    if (!s.ok) return s;
-    const x = resolve(repo);
-    if (x.error) return { ok: false, error: x.error };
-    const r = x.repo;
-    return { ok: true, ...summary(r), git: r.git, prs: r.prs, failedRuns: r.ci && r.ci.failed, findings: (r.findings || []).map((f) => finding(r, f)), ignored: (r.ignored || []).map(ignoreView), drift: r.drift || undefined };
-  }
+  const { repos, findings, localOnly, repoDetail } = engineRead({ known, ensure: (o) => ensure(o), resolve, root, scannedAt: () => scannedAt, refresh: (d) => ws.refresh(d) });
 
   // Repos on GitHub not cloned here: what the last scan included and left out, and the cache size.
   async function remote({ clearCache = false, onProgress } = {}) {
@@ -184,7 +135,7 @@ function createEngine(opts = {}) {
     const no = via === 'mcp' && agentRootRefusal(c.root || '/', store.load()); // an agent reads only the user's workspace
     if (no) return { ok: false, error: no };
     for (const r of c.results) if (r && r.path) known.set(r.path, r);
-    cachedRoot = c.root; return { ok: true, ts: c.ts };
+    cachedRoot = c.root; scannedAt = c.ts; return { ok: true, ts: c.ts };
   }
 
   // agent: the brief for a coding agent (agent-brief.js) goes first. cached: the last stored scan.
@@ -196,6 +147,8 @@ function createEngine(opts = {}) {
     return r.ok && agent ? { ...r, text: agentBrief(x.repo ? x.repo.name : 'the repos in this workspace') + r.text } : r;
   }
 
+  // One scan of a kind at a time; an agent's parallel calls wait their turn.
+  const lanes = { clutter: serial(), quality: serial(), tests: serial() };
   const dirsOf = (names) => {
     if (!Array.isArray(names) || !names.length) return { dirs: undefined };
     const dirs = [];
@@ -206,19 +159,19 @@ function createEngine(opts = {}) {
     const s = await ensure({ onProgress });
     if (!s.ok) return s;
     const d = dirsOf(names);
-    return d.error ? { ok: false, error: d.error } : service.clutterScan(d.dirs);
+    return d.error ? { ok: false, error: d.error } : lanes.clutter(() => service.clutterScan(d.dirs, { onProgress }));
   }
   async function quality({ repos: names, onProgress } = {}) {
     const s = await ensure({ onProgress });
     if (!s.ok) return s;
     const d = dirsOf(names);
-    return d.error ? { ok: false, error: d.error } : service.qualityScan(d.dirs);
+    return d.error ? { ok: false, error: d.error } : lanes.quality(() => service.qualityScan(d.dirs, { onProgress }));
   }
   async function tests({ repos: names, onProgress } = {}) {
     const s = await ensure({ onProgress });
     if (!s.ok) return s;
     const d = dirsOf(names);
-    return d.error ? { ok: false, error: d.error } : service.testsScan(d.dirs);
+    return d.error ? { ok: false, error: d.error } : lanes.tests(() => service.testsScan(d.dirs, { onProgress }));
   }
   async function workspace({ onProgress } = {}) {
     const s = await ensure({ onProgress });
@@ -231,7 +184,8 @@ function createEngine(opts = {}) {
   async function plan({ items, onProgress } = {}) {
     if (!allowActions) return { ok: false, error: OFF };
     if (store.load().readOnly) return { ok: false, error: READ_ONLY };
-    const s = await ensure({ onProgress });
+    // A stored scan (report cached) is for reading: changes are planned on what is there now.
+    const s = cachedRoot && !ws.root() ? await scan({ root: cachedRoot, onProgress }) : await ensure({ onProgress });
     if (!s.ok) return s;
     if (!Array.isArray(items) || !items.length) return { ok: false, error: 'Pass items: [{ repo, action: { type, ... } } or { repo, finding }].' };
     if (via === 'mcp' && items.some((it) => it && (it.secretBackup !== undefined || SECRET_TYPES.has(it.action && it.action.type)))) return { ok: false, error: MCP_REFUSAL };
@@ -244,7 +198,7 @@ function createEngine(opts = {}) {
     for (const it of items.slice(0, 200)) {
       // { agentFix }: a machine-level fix from gutcheck_agent_usage or the workspace advice.
       if (it && it.agentFix && typeof it.agentFix === 'object') {
-        const p = agentsCtl().planFix(it.agentFix, [...known.values()].filter((r) => !r.error && r.source !== 'remote'));
+        const p = agentsCtl().planFix(fromTilde(it.agentFix), [...known.values()].filter((r) => !r.error && r.source !== 'remote'));
         errors.push(p.ok ? { ok: true, token: 'a:' + p.token, repo: 'Agent setup', title: p.title, risk: p.risk || 'caution', commands: p.display, note: p.note } : { ok: false, repoName: 'Agent setup', error: p.error });
         continue;
       }
@@ -291,42 +245,40 @@ function createEngine(opts = {}) {
       if (stopped.has(resolved[k].dir)) plans[k] = { ok: false, repoName: p.repoName, error: `Not planned: an earlier fix for ${p.repoName || 'this repo'} was refused. Sort that out, then plan again.` };
       else if (!p.ok && !p.nothing) stopped.add(resolved[k].dir);
     });
-    const pub = (p) => (p.ok ? { ok: true, token: p.token, repo: p.repoName, title: p.title, risk: p.risk, commands: p.display.map((d) => d.text), ...(p.display.some((d) => d.preview) ? { previews: p.display.filter((d) => d.preview).map((d) => d.preview) } : {}), warnings: p.warnings, undo: p.undo, note: p.note, confirmName: p.confirmName, ...(p.runsRepoCode ? { runsRepoCode: true } : {}) } : p);
     // Fix all never runs the repo's own hooks or drivers on its own: those plans come back in `held`,
     // without a token, so a caller cannot apply them from this answer. Planning the one action
     // explicitly ({ repo, action }) still returns a token, with the warning.
     const isHeld = (p, k) => resolved[k].all && p.ok && !FixAll.automatic(p);
-    const shown = (p) => (dangerOff && p.ok && p.confirmName ? { ok: false, repo: p.repoName, title: p.title, risk: p.risk, commands: p.display.map((d) => d.text), error: DANGER_OFF } : pub(p));
-    const held = plans.filter(isHeld).map((p) => { const { token, ...rest } = pub(p); return { ...rest, note: 'This runs the repo\'s own code: ask the user to run this in the GutCheck app or CLI.' }; });
+    const shown = (p) => (dangerOff && p.ok && p.confirmName ? { ok: false, repo: p.repoName, title: p.title, risk: p.risk, commands: p.display.map((d) => d.text), error: DANGER_OFF } : publicPlan(p));
+    const held = plans.filter(isHeld).map((p) => { const { token, ...rest } = publicPlan(p); return { ...rest, note: 'This runs the repo\'s own code: ask the user to run this in the GutCheck app or CLI.' }; });
     return { ok: true, plans: [...plans.filter((p, k) => !isHeld(p, k)).map(shown), ...errors], ...(held.length ? { held } : {}), ...(decisions.length ? { decisions } : {}) };
   }
+
+  // Paths leave over MCP with the home folder written ~ (mcp.js), and a fix names its folder by path.
+  const fromTilde = (fix) => Object.fromEntries(Object.entries(fix).map(([k, v]) => [k, (k === 'path' || k === 'cwd') && typeof v === 'string' && /^~(\/|$)/.test(v) ? expandHome(v, os.homedir()) : v]));
 
   async function planAll(it) {
     const action = it.action && typeof it.action === 'object' ? it.action : null;
     if (SECRET_TYPES.has(action && action.type)) return { ok: false, error: via === 'mcp' ? MCP_REFUSAL : 'Back up secret files with gutcheck secrets --backup.' };
     const b = await service.planBulk({ finding: typeof it.finding === 'string' ? it.finding : null, action, params: it.params });
     if (!b.ok) return b;
-    return { ok: true, bulk: { finding: b.finding, action: b.action, title: b.title, risk: b.risk }, plans: b.plans.map((p) => ({ ok: true, token: p.token, repo: p.repoName, title: p.title, risk: p.risk, commands: p.display.map((d) => d.text), warnings: p.warnings, undo: p.undo, note: p.note })), skipped: b.skipped };
+    return { ok: true, bulk: { finding: b.finding, action: b.action, title: b.title, risk: b.risk }, plans: b.plans.map(publicPlan), skipped: b.skipped };
   }
 
   // Only plans returned by plan() can run. Danger plans need confirm: { <token>: '<repo name>' }.
-  async function apply({ tokens, confirm = {} } = {}) {
+  async function apply({ tokens, confirm = {}, signal, onProgress } = {}) {
     if (!allowActions) return { ok: false, error: OFF };
     if (!Array.isArray(tokens) || !tokens.length) return { ok: false, error: 'Pass tokens from gutcheck_plan.' };
-    const res = [];
-    const failed = new Set(); // a failed plan stops the later ones for the same repo
-    const startedAt = Date.now(); // plans fresh now stay valid for the whole batch
-    for (const t of tokens) {
-      if (typeof t === 'string' && t.startsWith('s:')) res.push({ title: 'Back up secret files', ...(await secrets.apply(t)), repoName: 'Secrets' });
-      else if (typeof t === 'string' && t.startsWith('a:')) { const r = store.load().readOnly ? { ok: false, error: 'Read-only mode is on in the GutCheck app.' } : await agentsCtl().apply(t.slice(2)); res.push({ ...r, repoName: 'Agent setup' }); } else res.push(...(await service.applyActions([t], { confirm: dangerOff ? {} : confirm, failed, startedAt })));
-    }
-    return { ok: res.every((r) => r.ok), results: res.map((r) => ({ ok: r.ok, ...(r.skipped ? { skipped: true } : {}), repo: r.repoName, title: r.title, error: r.error, steps: (r.results || []).map((x) => ({ cmd: x.text, ok: x.ok, output: brief(x) })) })) };
+    return applyTokens({ service, secretsApply: secrets.apply, agentsApply: (t) => agentsCtl().apply(t), readOnly: () => !!store.load().readOnly }, { tokens, confirm: dangerOff ? {} : confirm, signal, onProgress });
   }
 
   // Findings that were not there at the previous scan of this workspace (stored ids only).
   async function fresh({ rescan = false, onProgress } = {}) {
     const s = rescan ? await scan({ root: root() || undefined, deep: ws.deep(), recordSeen: true, onProgress }) : await ensure({ onProgress });
     if (!s.ok) return s;
+    // A scan that did not store its findings (any but `new`) is compared with the stored ones here,
+    // without storing it, so asking never uses up the baseline.
+    if (!recorded) { const c = seen.compare(root(), [...known.values()], { deep: ws.deep() }); return { ok: true, root: root(), compared: c.compared, since: c.ts ? new Date(c.ts).toISOString() : undefined, findings: c.fresh }; }
     const f = ws.lastFresh();
     return { ok: true, root: root(), compared: f != null, findings: f || [] };
   }

@@ -24,8 +24,9 @@ test('T5: a cut MCP result carries no full copy beside the text', async () => {
   await server.handle({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} });
   await server.handle({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'gutcheck_findings', arguments: {} } });
   const cut = sent.find((m) => m.id === 2).result;
-  assert.match(cut.content[0].text, /\[cut at 100000 characters/);
-  assert.equal('structuredContent' in cut, false);
+  assert.ok(cut.content[0].text.length < 50000);
+  assert.deepEqual(cut.structuredContent, JSON.parse(cut.content[0].text), 'the structured form is the same shortened result');
+  assert.ok(cut.structuredContent.cut.leftOut.findings > 0);
   await server.handle({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'gutcheck_findings', arguments: { limit: 1 } } });
   assert.equal(sent.find((m) => m.id === 3).result.structuredContent.total, 1, 'a small result keeps its structured form');
 });
