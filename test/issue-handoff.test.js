@@ -36,6 +36,14 @@ test('on a public repo, exploitable security findings stay out of the issue; har
   assert.equal(left.sensitive, 1);
 });
 
+test('on a public repo, open alerts, access and secret names stay out of the issue', () => {
+  const ids = ['alerts', 'code-alerts-open', 'secret-alerts-open', 'history-secrets', 'actions-secret-old', 'deploy-keys-unused', 'deploy-key-write', 'repo-access', 'invites-pending'];
+  const findings = [{ id: 'actions-node20', severity: 'warn', title: 'Node 20' }, ...ids.map((id) => ({ id, severity: 'warn', title: id, detail: 'someone (admin)' }))];
+  const pick = (isPublic) => pickSteps(repo({ remote: { ...repo().remote, isPublic }, findings })).steps.map((s) => s.id);
+  assert.deepEqual(pick(true), ['actions-node20']);
+  assert.ok(pick(false).includes('repo-access') && pick(false).includes('code-alerts-open'));
+});
+
 test('on a repo that is not cloned here, a fix that changes files is handed off too', () => {
   const r = repo({ source: 'remote', path: 'remote:octo/app' });
   assert.ok(pickSteps(r).steps.some((s) => s.id === 'no-readme'));

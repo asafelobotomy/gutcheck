@@ -17,13 +17,13 @@
     "test": "node scripts/test.js",
     "dist": "electron-builder --linux AppImage",
     "bump": "node scripts/version.js bump",
-    "check:uq-tokens": "bash scripts/check-uq-tokens.sh 1.0.0 src/vendor/uq-tokens/uq-tokens.js",
+    "check:uq-native": "bash scripts/check-uq-native.sh && bash scripts/check-loc.sh",
     "screenshots": "electron scripts/demo/screenshots.js --no-sandbox"
   },
   "devDependencies": {
     "electron": "^45.6.1",
     "electron-builder": "^26.18.1",
-    "jsdom": "^31.0.1"
+    "jsdom": "^31.3.0"
   },
   "build": {
     "appId": "dev.solon.gutcheck",
@@ -61,6 +61,8 @@
   "overrides": {
     "minimatch@>=7.0.0 <11.0.4": "^11.0.4",
     "glob": "^15.0.3",
-    "tar": "^8.1.7"
+    "tar": "^8.1.7",
+    "semver@>=7.0.0 <7.8.6": "^7.8.6",
+    "plist": "^5.2.2"
   }
 }

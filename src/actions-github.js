@@ -248,6 +248,41 @@ module.exports = ({ fail, gh, needRemote, defaultBranch, localBranch, cleanText,
     },
   },
 
+  // Locks each release once published (files and tag); existing releases are not changed.
+  'release-immutable': {
+    plan(r) {
+      const slug = needRemote(r);
+      if (r.remote.archived) fail('Repository is archived.');
+      if (r.remote.viewerPermission !== 'ADMIN') fail('Admin permission is required.');
+      const im = r.sec && r.sec.immutable;
+      if (im && im.enabled) fail('Immutable releases are already on.');
+      return {
+        risk: 'caution', title: 'Turn on immutable releases (files and tag locked once a release is published)',
+        steps: [gh(['api', '-X', 'PUT', `repos/${slug}/immutable-releases`], r.path)],
+        warnings: ['A release workflow that adds files after publishing will fail: create the release as a draft, upload the files, then publish it (gh release create with the files does this).', 'Releases published before this stay changeable.'],
+        undo: `gh api -X DELETE repos/${slug}/immutable-releases   # later releases only; locked ones stay locked`,
+      };
+    },
+  },
+
+  // GitHub's "Sync fork": brings the fork's default branch up to its upstream's, on GitHub only.
+  'fork-sync': {
+    plan(r) {
+      const slug = needRemote(r);
+      if (r.remote.archived) fail('Repository is archived.');
+      if (!r.remote.isFork || !r.remote.parent) fail('This repository is not a fork.');
+      if (!['ADMIN', 'MAINTAIN', 'WRITE'].includes(r.remote.viewerPermission)) fail('Push permission is required.');
+      const b = defaultBranch(r);
+      const f = (r.sec && r.sec.fork) || {};
+      return {
+        risk: 'caution', title: `Sync ${b} with ${r.remote.parent.slug}${f.behind ? ` (${f.behind} commits behind)` : ''}`,
+        steps: [gh(['api', '-X', 'POST', `repos/${slug}/merge-upstream`, '-f', `branch=${b}`], r.path)],
+        warnings: [...(f.ahead ? [`${b} has ${f.ahead} commits of its own, so GitHub makes a merge commit; if the two conflict it refuses (409) and nothing changes.`] : []), 'Only the branch on GitHub changes: pull afterwards to update this checkout.'],
+        note: 'There is no one-step undo: moving the branch back would need a force-push, which GutCheck never does.',
+      };
+    },
+  },
+
   'repo-edit': {
     plan(r, p) {
       const slug = needRemote(r);

@@ -8,6 +8,7 @@ const { run } = require('./exec');
 const { agentAdvice } = require('./agents');
 const { workspaceIdentity } = require('./checks-gitstate');
 const { cacheAdvice } = require('./cache-sizes');
+const { toolAdvice, accountAdvice } = require('./tool-security');
 const { summarizeLocalOnly } = require('./local-only');
 const { DAY, COMMAND_TIMEOUT_MS, plural, list, sq, printable } = require('./util');
 
@@ -82,8 +83,9 @@ function localOnlyAdvice(repos) {
 
 // opts: { home, thresholdKiB } are injectable for tests.
 async function devAdvice(repos, opts = {}) {
-  const [cfg, deps, caches, agents] = await Promise.all([gitConfigAdvice(), depFolderAdvice(repos), cacheAdvice(opts).catch(() => []), agentAdvice(repos, opts.home ? { home: opts.home } : {}).catch(() => [])]);
-  return [...cfg, ...workspaceIdentity(repos), ...localOnlyAdvice(repos), ...deps, ...caches, ...agents].map((a) => ({ category: 'Workspace', ...a }));
+  const [cfg, deps, caches, agents, tools, account] = await Promise.all([gitConfigAdvice(), depFolderAdvice(repos), cacheAdvice(opts).catch(() => []), agentAdvice(repos, opts.home ? { home: opts.home } : {}).catch(() => []),
+    toolAdvice().catch(() => []), opts.account === false ? [] : accountAdvice().catch(() => [])]);
+  return [...tools, ...account, ...cfg, ...workspaceIdentity(repos), ...localOnlyAdvice(repos), ...deps, ...caches, ...agents].map((a) => ({ category: 'Workspace', ...a }));
 }
 
 module.exports = { devAdvice, localOnlyAdvice, gitConfigAdvice, depFolderAdvice, INACTIVE_DAYS };

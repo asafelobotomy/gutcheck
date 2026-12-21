@@ -54,6 +54,7 @@ async function fixBulk(engine, rest, f, out, err) {
   for (const x of p.plans) {
     out(`\n${x.repo}: ${x.title}`);
     x.commands.forEach((c) => out(`  $ ${c}`));
+    (x.previews || []).forEach((d) => out(`\n${d.replace(/^/gm, '    ')}\n`)); // a file's content or the exact diff
     (x.warnings || []).forEach((w) => out(`  ! ${w}`));
   }
   const skipped = require('./bulk').groupSkipped(p.skipped);

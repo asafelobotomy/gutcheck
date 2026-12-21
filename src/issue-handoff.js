@@ -25,7 +25,9 @@ const isLocal = (id) => LOCAL_ID.has(id) || LOCAL_PREFIX.some((p) => id.startsWi
 // committed secret). Hardening advice (pins, permissions blocks, timeouts) is fine to publish: the
 // workflow files already show it.
 const EXPLOITABLE = /^(?:wf-injection|wf-pr-target|wf-env-write|wf-bot-actor|wf-insecure-commands|wf-self-hosted)|secret|credential|^env-|token/;
-const isSensitive = (id) => EXPLOITABLE.test(id);
+// What GitHub itself shows only to people with access: open alerts, deploy keys and who can push.
+const PRIVATE_ID = new Set(['alerts', 'code-alerts-open', 'deploy-keys-unused', 'deploy-key-write', 'repo-access', 'invites-pending']);
+const isSensitive = (id) => EXPLOITABLE.test(id) || PRIVATE_ID.has(id);
 
 const canFixHere = (f, remote) => !!(f.fix && f.fix.type) && (!remote || API_ACTIONS.has(f.fix.type));
 

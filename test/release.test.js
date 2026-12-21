@@ -24,7 +24,10 @@ test('dependency overrides never force a package onto a major version it does no
   // tar 8 and glob 15 (2026-12-10): every tar 7 and glob <=14.0.5 is in an advisory range. tar 8 keeps the
   // same named exports (x, c, extract), and the AppImage build extracts its tools with it. glob is only
   // reached by asar.createPackage and temp's rimraf, which the macOS and Windows builds use; GutCheck builds Linux only.
+  // plist 5 (2026-12-21): every plist below 5.0.1 is in an advisory range (GHSA-rwwr-mcmf-whxp). It keeps parse
+  // and build, and only the macOS targets call it; the Linux AppImage build still succeeds with it.
   const ALLOWED = new Set([
+    'node_modules/@electron/osx-sign>plist', 'node_modules/@electron/universal>plist', 'node_modules/app-builder-lib>plist',
     'node_modules/@electron/universal>minimatch', 'node_modules/app-builder-lib>minimatch',
     'node_modules/app-builder-lib>tar', 'node_modules/node-gyp>tar',
     'node_modules/@electron/asar>glob', 'node_modules/rimraf>glob',

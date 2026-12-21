@@ -6,7 +6,39 @@ All notable changes to GutCheck. The format follows [Keep a Changelog](https://k
 
 ### Added
 
-- **Hand off what GutCheck cannot fix.** A new `issue-handoff` action opens one GitHub issue per repo with the findings GutCheck has no fix for (and, on a repo that is not cloned here, the ones whose fix changes files): the Copy for LLM steps with their reasons and sources, under coding-agent ground rules (a branch and one draft PR, no settings changes or merges, no secrets). Findings about this machine stay out, and on a public repo so do exploitable security findings; local folder paths are removed. Running it again edits the same open issue. `agent=copilot` assigns the issue to Copilot's coding agent with the default branch as its base; `agent=claude` asks `@claude` in the issue. In the app it is **Hand off the rest…** on a repo's Issues tab; on the command line `gutcheck fix <repo> issue-handoff` or `fix --all issue-handoff`; for agents `gutcheck_plan`.
+- **What GitHub's security features found.** `secret-alerts-open` (error): open secret scanning alerts, by kind and count, never the value (read with `hide_secret=true`), and whether GitHub still sees them as working. `code-alerts-open`: open code scanning alerts by severity, a warning when any is critical or high.
+- **Actions secrets.** `actions-secret-unused`, `actions-secret-missing` and `actions-secret-old` compare the secret names a repo has (repository, organisation, environment and Dependabot) with the ones its workflows use. Only names are read; a list GitHub does not give makes the answer unknown, never "missing".
+- **Who has access.** `deploy-keys-unused` (a deploy key not used for a year; a warning when it can push), `deploy-key-write`, `repo-access` (other people with write, maintain or admin) and `invites-pending`. Only you can ignore them.
+- **Immutable releases.** `immutable-releases-off` on repos with a GitHub release, with a new `release-immutable` action (one API call, caution, never picked by Fix all on its own because a workflow that adds files after publishing then fails). It is also on the repo page's Settings tab.
+- **Required checks nothing reports** (`required-check-stale`): a check that branch protection or a ruleset requires, but that no run on the default branch or an open PR reports any more.
+- **CODEOWNERS errors** (`codeowners-errors`) from GitHub's own CODEOWNERS check.
+- **Forks behind their upstream** (`fork-behind`), with a new `fork-sync` action (GitHub's merge-upstream, on GitHub only) and a line on the Settings tab.
+- **Secrets in git history** (`history-secrets`, error): during a Deep scan, when gitleaks or trufflehog is installed, GutCheck scans a bare private copy of the repo (fresh config, no hooks, none of the repo's allowlists) with no network checks, keeps the rule, file and commit, and deletes the copy.
+- **git, gh and your account.** `ws-git-vulnerable` (git before 2.56.1 or its backports: six CVEs fixed in November 2026), `ws-gh-vulnerable` (gh before 2.93.0, CVE-2026-48501), `ws-2fa-off` and `ws-ssh-keys-unused` in the workspace advice.
+- **MCP: revision 2026-07-28.** The server answers `server/discover` and requests without the `initialize` handshake, beside the older revisions.
+- **MCP: cancelling a call.** Cancelling `gutcheck_apply` lets the running plan finish and starts no other; before, the rest of the batch still ran. A cancelled call sends nothing more.
+- `gutcheck_overview`, `gutcheck_findings` and `gutcheck_repo` say when the scan was made (`scannedAt`, `ageMinutes`), since the server keeps it between calls. `gutcheck_repo` takes `rescan: true` to read just that repo again.
+- `gutcheck_findings` filters by `id` (`pr-stale-*` for a family) and `fixable`, and reads on with `offset`.
+- MCP progress while plans are applied and during the clutter, quality and test scans, not only the workspace scan.
+- **Hand off what GutCheck cannot fix.** A new `issue-handoff` action opens one GitHub issue per repo with the findings GutCheck has no fix for (and, on a repo that is not cloned here, the ones whose fix changes files): the Copy for LLM steps with their reasons and sources, under coding-agent ground rules (a branch and one draft PR, no settings changes or merges, no secrets). Findings about this machine stay out, and on a public repo so do exploitable security findings, open alerts and who has access; local folder paths are removed. Running it again edits the same open issue. `agent=copilot` assigns the issue to Copilot's coding agent with the default branch as its base; `agent=claude` asks `@claude` in the issue. In the app it is **Hand off the rest…** on a repo's Issues tab; on the command line `gutcheck fix <repo> issue-handoff` or `fix --all issue-handoff`; for agents `gutcheck_plan`.
+
+### Changed
+
+- MCP results are compact JSON, and one that is too long keeps its shape: lists are shortened and `cut.leftOut` counts what is missing. It used to be cut mid-text, which no client could parse. A plan is shown whole or left out together with its token.
+- MCP arguments are checked before a tool runs. `repos: "alpha"` (text, not a list) used to scan every repo, and an unknown severity returned everything.
+
+### Fixed
+
+- **Bulk fixes from the CLI and MCP are paced by the GitHub API rate limit.** They ran one plan at a time, so the check for several repos never saw more than one.
+- `gutcheck_new` without `rescan` always said there was no earlier scan; it now compares with the stored baseline, without replacing it.
+- Two clutter, quality or test scans asked for at once over MCP no longer fail with "already running": they take turns.
+- Removing a skill, or a repo's MCP server, from `gutcheck_agent_usage` failed with "no longer there", because the path came back with `~`.
+- `gutcheck_plan` after `gutcheck_report` with `cached: true` scans first instead of planning on the stored scan.
+- `gutcheck fix --all` and `gutcheck_plan` with `all: true` show file previews and diffs, as single plans do.
+
+### Security
+
+- Build dependencies: `plist` 5.2.2 (GHSA-rwwr-mcmf-whxp), `semver` 7.8.6 inside electron-builder (GHSA-rfgr-cjwv-66j6) and `parse5` 8.1.1 (GHSA-wp8c-jm64-5g84), through `overrides` and `npm audit fix`. All three are development dependencies (the AppImage build and the test DOM), not part of the app; `npm audit` in CI failed on them.
 
 ## [0.36.0] - 2026-12-11
 

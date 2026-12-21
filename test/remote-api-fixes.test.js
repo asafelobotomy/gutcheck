@@ -12,7 +12,7 @@ const SHA = 'a'.repeat(40);
 const remoteResult = (o = {}) => ({
   path: 'remote:octo/app', name: 'octo/app', source: 'remote', cacheDir: null, partial: true, score: 90, grade: 'A', findings: [],
   git: { branch: null, branches: [], remoteBranches: [], mergedBranches: [], dirty: 0, ahead: 0, behind: 0 },
-  remote: { owner: 'octo', name: 'app', url: 'https://github.com/octo/app', defaultBranch: 'main', viewerPermission: 'ADMIN', protection: false, latestRelease: 'v1.0.0' },
+  remote: { owner: 'octo', name: 'app', url: 'https://github.com/octo/app', defaultBranch: 'main', viewerPermission: 'ADMIN', protection: false, latestRelease: 'v1.0.0', isFork: true, parent: { slug: 'up/app', branch: 'main' } },
   prs: [{ number: 7, title: 'Bump x', isDraft: false, mergeable: 'MERGEABLE', statusCheckRollup: 'SUCCESS', headRefOid: SHA, headRefName: 'bump', awaitingRuns: [{ id: 99, name: 'CI' }] }, { number: 8, title: 'WIP', isDraft: true, headRefName: 'wip' }, { number: 9, title: 'Red', isDraft: false, mergeable: 'MERGEABLE', statusCheckRollup: 'FAILURE', headRefName: 'red' }],
   ci: { failed: [{ databaseId: 42, workflowName: 'CI' }] }, tagRulesets: [], actionsSettings: { defaultPermissions: 'write', canApprovePrs: true },
   files: {}, hygiene: {}, deps: {}, ...o,
@@ -30,6 +30,8 @@ const API = [
   { type: 'pr-ready', number: 8 },
   { type: 'pr-ready-merge', number: 8 },
   { type: 'run-approve', number: 7 },
+  { type: 'release-immutable' },
+  { type: 'fork-sync' },
 ];
 
 test('API_ACTIONS is the allowlist from the spec', () => {

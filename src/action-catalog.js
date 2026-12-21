@@ -24,6 +24,8 @@ const ACTION_CATALOG = {
   'unprotect-branch': { about: 'Remove protection from the default branch', params: {} },
   'security-enable': { about: 'Turn on a GitHub security feature', params: { feature: '"alerts", "security-fixes", "secret-scanning", "push-protection", "code-scanning" or "private-reporting"' } },
   'worktree-prune': { about: 'Prune worktrees whose folders are gone', params: {} },
+  'release-immutable': { about: 'Turn on immutable releases: each release\'s files and tag are locked once it is published', params: {} },
+  'fork-sync': { about: 'Sync a fork\'s default branch with its upstream on GitHub (merge-upstream)', params: {} },
   'repo-edit': { about: 'Edit repository settings', params: { description: 'new description', deleteBranchOnMerge: 'true to auto-delete merged branches' } },
   'repo-archive': { about: 'Archive the repository on GitHub (danger)', params: {} },
   'add-file': { about: 'Add a standard file on the default branch', params: { template: '"license", "readme", "gitignore", "security", "contributing", "conduct", "pr-template", "dependabot" or "ci-node"', commit: 'true to commit it' } },
