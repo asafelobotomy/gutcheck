@@ -3,6 +3,9 @@
 // Run with node (`node src/cli.js ...`, or `gutcheck ...` once linked) or from the AppImage
 // (`GutCheck.AppImage --cli ...`, `GutCheck.AppImage --mcp`).
 
+// Set by entry.js to run as plain Node; the programs GutCheck starts (an Electron editor, say) must not get it.
+delete process.env.ELECTRON_RUN_AS_NODE;
+
 const { createEngine } = require('./engine');
 const { printable: P, termSafe, jsonSafe } = require('./util');
 const { summarizeLocalOnly } = require('./local-only');

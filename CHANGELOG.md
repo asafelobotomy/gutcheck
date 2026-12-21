@@ -4,6 +4,12 @@ All notable changes to GutCheck. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+## [0.37.1] - 2026-12-21
+
+### Changed
+
+- **The MCP server is one process instead of five.** It runs as plain Node once it has started, so each open agent session holds about a third less memory. Agents already connected get this with the update; nothing has to be registered again.
+
 ## [0.37.0] - 2026-12-21
 
 ### Added
@@ -599,7 +605,8 @@ All notable changes to GutCheck. The format follows [Keep a Changelog](https://k
 
 - First release: health checks for every git repo in a folder.
 
-[Unreleased]: https://github.com/asafelobotomy/gutcheck/compare/v0.37.0...HEAD
+[Unreleased]: https://github.com/asafelobotomy/gutcheck/compare/v0.37.1...HEAD
+[0.37.1]: https://github.com/asafelobotomy/gutcheck/compare/v0.37.0...v0.37.1
 [0.37.0]: https://github.com/asafelobotomy/gutcheck/compare/v0.36.0...v0.37.0
 [0.36.0]: https://github.com/asafelobotomy/gutcheck/compare/v0.35.1...v0.36.0
 [0.35.1]: https://github.com/asafelobotomy/gutcheck/compare/v0.35.0...v0.35.1
