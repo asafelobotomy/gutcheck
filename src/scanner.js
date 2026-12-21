@@ -12,6 +12,7 @@ const { applyPolicy, repoPolicy } = require('./policy');
 const { collectHygiene } = require('./hygiene');
 const { collectGitState } = require('./git-state');
 const { collectLocalOnly, nestedClones } = require('./local-only');
+const { enrichSecurity } = require('./github-security');
 const gh = require('./github');
 const { scanAgents } = require('./agents');
 const { lockVersions, superseded } = require('./dependabot-prs');
@@ -270,6 +271,8 @@ async function finish(local, ghRes, opts) {
         if (rel.vTags > 0 || rel.latest || remote.remote.latestRelease) remote.tagRulesets = await gh.fetchTagRulesets(ref, { force: opts.force });
         if (local.hasWorkflows) remote.actionsSettings = await gh.fetchActionsSettings(ref, { force: opts.force });
       }
+      // Open security alerts, Actions secrets, access, immutable releases, required checks, CODEOWNERS, forks.
+      if (!(opts.worktreeOf && opts.worktreeOf.get(dir))) await enrichSecurity(ref, remote, local, { force: opts.force });
       if ((remote.alertsTotal || 0) > (remote.alerts || []).length) { const all = await gh.fetchAlerts(ref); if (all && all.length) remote.alerts = all; }
       // A private repo on a free plan cannot have branch protection at all: do not ask for what cannot be done.
       if (remote.protection === false && !remote.remote.isPublic) remote.remote.protectionUnavailable = !(await gh.protectionAvailable(ref));

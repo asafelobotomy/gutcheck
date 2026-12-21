@@ -23,6 +23,7 @@ const NAME_RE = /^[A-Za-z0-9._-]+$/;
 const FRAGMENT = `
 fragment F on Repository {
   url description isPrivate isArchived isFork pushedAt viewerPermission hasVulnerabilityAlertsEnabled deleteBranchOnMerge
+  parent { nameWithOwner defaultBranchRef { name } }
   hasIssuesEnabled isSecurityPolicyEnabled
   contributingGuidelines { url } codeOfConduct { key }
   repositoryTopics(first: 1) { totalCount }
@@ -31,7 +32,7 @@ fragment F on Repository {
   rulesets(first: 20, includeParents: true) { nodes { enforcement target conditions { refName { include exclude } } } }
   issues(states: OPEN) { totalCount }
   licenseInfo { key }
-  defaultBranchRef { name branchProtectionRule { id } target { ... on Commit { statusCheckRollup { contexts(first: 30) { nodes { ... on CheckRun { name conclusion } ... on StatusContext { context state } } } } } } }
+  defaultBranchRef { name branchProtectionRule { id requiredStatusCheckContexts } target { ... on Commit { statusCheckRollup { contexts(first: 30) { nodes { ... on CheckRun { name conclusion } ... on StatusContext { context state } } } } } } }
   vulnerabilityAlerts(first: 100, states: OPEN) { totalCount nodes { vulnerableManifestPath securityVulnerability { severity package { name ecosystem } firstPatchedVersion { identifier } } } }
   pullRequests(states: OPEN, first: 100, orderBy: { field: UPDATED_AT, direction: DESC }) {
     totalCount
@@ -76,6 +77,10 @@ function failingChecks(roll) {
   const nodes = (roll && roll.contexts && roll.contexts.nodes) || [];
   return [...new Set(nodes.filter((c) => c && BAD_CHECK.has(c.conclusion || c.state)).map((c) => c.name || c.context).filter(Boolean))];
 }
+
+// Every check name in some status rollups (check runs and commit statuses), for stale required checks.
+const NAME_WITH_OWNER_RE = /^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/;
+const checkNames = (rolls) => [...new Set(rolls.flatMap((roll) => ((roll && roll.contexts && roll.contexts.nodes) || []).map((c) => c && (c.name || c.context))).filter(Boolean))].slice(0, 200);
 
 // Ruleset ref patterns are fnmatch-style: `*` stops at "/", `**` crosses it, `?` is one character.
 function refMatches(pattern, ref) {
@@ -124,6 +129,11 @@ function toSnapshot(ref, n) {
       alertsEnabled: n.hasVulnerabilityAlertsEnabled,
       deleteBranchOnMerge: n.deleteBranchOnMerge,
       isFork: n.isFork,
+      // A fork's upstream ("owner/name") and its default branch, for the fork-behind check (security-rules.js).
+      parent: n.parent && NAME_WITH_OWNER_RE.test(n.parent.nameWithOwner || '') ? { slug: n.parent.nameWithOwner, branch: (n.parent.defaultBranchRef && n.parent.defaultBranchRef.name) || null } : null,
+      // Check names classic protection requires, and every check name seen on the default branch and open PRs.
+      requiredChecks: (n.defaultBranchRef && n.defaultBranchRef.branchProtectionRule && n.defaultBranchRef.branchProtectionRule.requiredStatusCheckContexts) || [],
+      seenChecks: checkNames([n.defaultBranchRef && n.defaultBranchRef.target && n.defaultBranchRef.target.statusCheckRollup, ...((n.pullRequests && n.pullRequests.nodes) || []).map((p) => p.commits && p.commits.nodes[0] && p.commits.nodes[0].commit.statusCheckRollup)]),
       hasIssues: n.hasIssuesEnabled,
       topics: n.repositoryTopics ? n.repositoryTopics.totalCount : null,
       languages: ((n.languages && n.languages.nodes) || []).map((l) => l.name),
