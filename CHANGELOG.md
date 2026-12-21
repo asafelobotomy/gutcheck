@@ -4,6 +4,8 @@ All notable changes to GutCheck. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+## [0.37.0] - 2026-12-21
+
 ### Added
 
 - **What GitHub's security features found.** `secret-alerts-open` (error): open secret scanning alerts, by kind and count, never the value (read with `hide_secret=true`), and whether GitHub still sees them as working. `code-alerts-open`: open code scanning alerts by severity, a warning when any is critical or high.
@@ -597,7 +599,8 @@ All notable changes to GutCheck. The format follows [Keep a Changelog](https://k
 
 - First release: health checks for every git repo in a folder.
 
-[Unreleased]: https://github.com/asafelobotomy/gutcheck/compare/v0.36.0...HEAD
+[Unreleased]: https://github.com/asafelobotomy/gutcheck/compare/v0.37.0...HEAD
+[0.37.0]: https://github.com/asafelobotomy/gutcheck/compare/v0.36.0...v0.37.0
 [0.36.0]: https://github.com/asafelobotomy/gutcheck/compare/v0.35.1...v0.36.0
 [0.35.1]: https://github.com/asafelobotomy/gutcheck/compare/v0.35.0...v0.35.1
 [0.35.0]: https://github.com/asafelobotomy/gutcheck/compare/v0.34.0...v0.35.0
