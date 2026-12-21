@@ -17,7 +17,7 @@
     pull: 0, 'gitignore-append': 1, 'commit-all': 2, 'npm-install': 3, 'add-file': 4,
     'delete-merged': 5, 'worktree-prune': 5, push: 6,
     'split-instructions': 4, 'permissions-prune': 5,
-    'run-rerun': 7, 'run-approve': 7, 'pr-close': 8, 'pr-merge': 8, 'pr-ready-merge': 8, 'pr-create': 8, 'delete-remote': 9, 'repo-edit': 9, 'security-enable': 9, 'protect-branch': 10,
+    'run-rerun': 7, 'run-approve': 7, 'pr-close': 8, 'pr-merge': 8, 'pr-ready-merge': 8, 'pr-create': 8, 'delete-remote': 9, 'repo-edit': 9, 'security-enable': 9, 'release-immutable': 9, 'fork-sync': 9, 'protect-branch': 10,
     'lsp-setup': 11, 'tests-run': 12, 'rescue-bundle': -1,
     // Draft PRs built from origin's default branch, so after the push: they never touch the checkout.
     'workflow-harden': 8, 'dependabot-groups': 8, 'changelog-from-tags': 8,
@@ -81,7 +81,7 @@
 
   // Repos that are on GitHub but not cloned here: only fixes made through the GitHub API run on them
   // (gh names the repo, so no folder is needed). Fixes that change files or local git need a clone.
-  const API_ACTIONS = new Set(['pr-merge', 'pr-close', 'pr-ready', 'pr-ready-merge', 'run-approve', 'run-rerun', 'protect-branch', 'protect-tags', 'actions-settings', 'security-enable', 'repo-edit', 'repo-archive', 'pr-create', 'delete-remote']);
+  const API_ACTIONS = new Set(['pr-merge', 'pr-close', 'pr-ready', 'pr-ready-merge', 'run-approve', 'run-rerun', 'protect-branch', 'protect-tags', 'actions-settings', 'security-enable', 'release-immutable', 'fork-sync', 'repo-edit', 'repo-archive', 'pr-create', 'delete-remote']);
   const REMOTE_FILE_FIX = 'This fix changes files or local git, and the repo is not cloned in this workspace. Clone it to fix this; fixes as pull requests come in a later version.';
   const REMOTE_NOTE = 'Not cloned in this workspace: GitHub fixes (pull requests, CI, protection, security and repository settings) run here; fixes that change files need a clone for now.';
   const REMOTE_SKIP = 'changes files; the repo is not cloned here';
