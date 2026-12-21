@@ -22,6 +22,7 @@ const NAME_RE = /^[A-Za-z0-9._-]+$/;
 
 const FRAGMENT = `
 fragment F on Repository {
+  owner { __typename }
   url description isPrivate isArchived isFork pushedAt viewerPermission hasVulnerabilityAlertsEnabled deleteBranchOnMerge
   parent { nameWithOwner defaultBranchRef { name } }
   hasIssuesEnabled isSecurityPolicyEnabled
@@ -115,6 +116,7 @@ function toSnapshot(ref, n) {
     remote: {
       owner: ref.owner,
       name: ref.name,
+      ownerIsUser: !!n.owner && n.owner.__typename === 'User', // a personal account has no organisation secrets
       url: n.url,
       description: n.description,
       isPublic: !n.isPrivate,

@@ -4,6 +4,10 @@ All notable changes to GutCheck. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Fixed
+
+- **`actions-secret-missing` works on repos owned by a personal account.** GitHub answers an error to the organisation secrets read there, which GutCheck took as "unknown", so the check never reported anything. It also stays quiet about a secret the workflow can do without: one with a fallback, one tested for being empty, one the caller of a reusable workflow passes in, or text such as `secrets.yaml` that is not a secret.
+
 ## [0.37.0] - 2026-12-21
 
 ### Added
