@@ -4,6 +4,10 @@ All notable changes to GutCheck. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Security
+
+- Build dependencies: `plist` 5.2.2 (GHSA-rwwr-mcmf-whxp), `semver` 7.8.6 inside electron-builder (GHSA-rfgr-cjwv-66j6) and `parse5` 8.1.1 (GHSA-wp8c-jm64-5g84), through `overrides` and `npm audit fix`. All three are development dependencies (the AppImage build and the test DOM), not part of the app; `npm audit` in CI failed on them.
+
 ## [0.36.0] - 2026-12-11
 
 ### Added
