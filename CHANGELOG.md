@@ -4,6 +4,18 @@ All notable changes to GutCheck. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Added
+
+- **What GitHub's security features found.** `secret-alerts-open` (error): open secret scanning alerts, by kind and count, never the value (read with `hide_secret=true`), and whether GitHub still sees them as working. `code-alerts-open`: open code scanning alerts by severity, a warning when any is critical or high.
+- **Actions secrets.** `actions-secret-unused`, `actions-secret-missing` and `actions-secret-old` compare the secret names a repo has (repository, organisation, environment and Dependabot) with the ones its workflows use. Only names are read; a list GitHub does not give makes the answer unknown, never "missing".
+- **Who has access.** `deploy-keys-unused` (a deploy key not used for a year; a warning when it can push), `deploy-key-write`, `repo-access` (other people with write, maintain or admin) and `invites-pending`. Only you can ignore them.
+- **Immutable releases.** `immutable-releases-off` on repos with a GitHub release, with a new `release-immutable` action (one API call, caution, never picked by Fix all on its own because a workflow that adds files after publishing then fails). It is also on the repo page's Settings tab.
+- **Required checks nothing reports** (`required-check-stale`): a check that branch protection or a ruleset requires, but that no run on the default branch or an open PR reports any more.
+- **CODEOWNERS errors** (`codeowners-errors`) from GitHub's own CODEOWNERS check.
+- **Forks behind their upstream** (`fork-behind`), with a new `fork-sync` action (GitHub's merge-upstream, on GitHub only) and a line on the Settings tab.
+- **Secrets in git history** (`history-secrets`, error): during a Deep scan, when gitleaks or trufflehog is installed, GutCheck scans a bare private copy of the repo (fresh config, no hooks, none of the repo's allowlists) with no network checks, keeps the rule, file and commit, and deletes the copy.
+- **git, gh and your account.** `ws-git-vulnerable` (git before 2.56.1 or its backports: six CVEs fixed in November 2026), `ws-gh-vulnerable` (gh before 2.93.0, CVE-2026-48501), `ws-2fa-off` and `ws-ssh-keys-unused` in the workspace advice.
+
 ## [0.36.0] - 2026-12-11
 
 ### Added
