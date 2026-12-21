@@ -7,6 +7,7 @@ const path = require('node:path');
 const { git } = require('./exec');
 const { auditWorkflows } = require('./workflows');
 const { analyzeHistory } = require('./history');
+const { scanHistorySecrets } = require('./history-secrets');
 
 const MiB = 1024 * 1024;
 const HISTORY_BLOB_MIN = 50 * MiB;
@@ -95,6 +96,8 @@ async function collectHygiene(dir, { names, rawOrigin, deep, branch }) {
     const all = await git(['cat-file', '--batch-all-objects', '--batch-check=%(objecttype) %(objectsize) %(objectname)'], { cwd: dir, timeout: HISTORY_TIMEOUT_MS, maxBuffer: 512 * 1024 * 1024 }); // about 50 bytes an object: the default 16 MB stops at 320k
     if (all.ok) h.historyBlobs = lines(all.stdout).map((l) => l.split(' ')).filter(([t, s]) => t === 'blob' && Number(s) >= HISTORY_BLOB_MIN).map(([, s, id]) => ({ id, size: Number(s) })).sort((a, b) => b.size - a.size).slice(0, 10);
   }
+  // Deep scan with gitleaks or trufflehog installed: secrets anywhere in history (history-secrets.js).
+  if (deep && !h.noCommits) h.historySecrets = await scanHistorySecrets(dir).catch(() => null);
   return h;
 }
 

@@ -13,6 +13,8 @@ const { checkRuntimeEol } = require('./runtime-eol');
 const { checkDrift } = require('./manifest-drift');
 const { checkGitState } = require('./checks-gitstate');
 const { checkRepoRules } = require('./repo-rules');
+const { checkSecurityExtra } = require('./security-rules');
+const { checkHistorySecrets } = require('./history-secrets');
 const { checkAur } = require('./aur');
 
 const { STALE_BRANCH_DAYS } = require('./renderer/metrics'); // one value for findings and the dashboard
@@ -216,7 +218,7 @@ const onGitHub = (fs) => fs.map((f) => ({ ...f, scope: 'github' }));
 function evaluate(snapshot) {
   const deps = checkDeps(snapshot).map((f) => (GITHUB_DEP_IDS.has(f.id) ? { ...f, scope: 'github' } : f));
   return score([...onGitHub(checkCI(snapshot)), ...onGitHub(checkPRs(snapshot)), ...checkBranches(snapshot), ...checkFiles(snapshot), ...deps, ...checkDepAutomation(snapshot), ...onGitHub(checkRepoSettings(snapshot)),
-    ...checkWorkflows(snapshot), ...checkWorkflowAudits(snapshot), ...checkGitHygiene(snapshot), ...checkProject(snapshot), ...checkRelease(snapshot), ...checkAur(snapshot), ...checkRuntimeEol(snapshot), ...checkDrift(snapshot), ...onGitHub(checkSecurityFeatures(snapshot)), ...onGitHub(checkRepoRules(snapshot)), ...checkAgents(snapshot), ...checkGitState(snapshot), ...checkLocalOnly(snapshot), ...checkNestedClones(snapshot)]);
+    ...checkWorkflows(snapshot), ...checkWorkflowAudits(snapshot), ...checkGitHygiene(snapshot), ...checkProject(snapshot), ...checkRelease(snapshot), ...checkAur(snapshot), ...checkRuntimeEol(snapshot), ...checkDrift(snapshot), ...onGitHub(checkSecurityFeatures(snapshot)), ...onGitHub(checkRepoRules(snapshot)), ...onGitHub(checkSecurityExtra(snapshot)), ...checkHistorySecrets(snapshot), ...checkAgents(snapshot), ...checkGitState(snapshot), ...checkLocalOnly(snapshot), ...checkNestedClones(snapshot)]);
 }
 
 module.exports = { STALE_PR_DAYS, STALE_BRANCH_DAYS, staleBranches, evaluate, score, checkPRs, checkFiles, checkDeps, checkRepoSettings };
