@@ -20,6 +20,7 @@ All notable changes to GutCheck. The format follows [Keep a Changelog](https://k
 - `gutcheck_overview`, `gutcheck_findings` and `gutcheck_repo` say when the scan was made (`scannedAt`, `ageMinutes`), since the server keeps it between calls. `gutcheck_repo` takes `rescan: true` to read just that repo again.
 - `gutcheck_findings` filters by `id` (`pr-stale-*` for a family) and `fixable`, and reads on with `offset`.
 - MCP progress while plans are applied and during the clutter, quality and test scans, not only the workspace scan.
+- **Hand off what GutCheck cannot fix.** A new `issue-handoff` action opens one GitHub issue per repo with the findings GutCheck has no fix for (and, on a repo that is not cloned here, the ones whose fix changes files): the Copy for LLM steps with their reasons and sources, under coding-agent ground rules (a branch and one draft PR, no settings changes or merges, no secrets). Findings about this machine stay out, and on a public repo so do exploitable security findings, open alerts and who has access; local folder paths are removed. Running it again edits the same open issue. `agent=copilot` assigns the issue to Copilot's coding agent with the default branch as its base; `agent=claude` asks `@claude` in the issue. In the app it is **Hand off the rest…** on a repo's Issues tab; on the command line `gutcheck fix <repo> issue-handoff` or `fix --all issue-handoff`; for agents `gutcheck_plan`.
 
 ### Changed
 

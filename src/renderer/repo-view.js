@@ -32,6 +32,7 @@ function issuesTab(r) {
   const cats = [...new Set(shown.map((f) => f.category))];
   const fixable = r.findings.filter((f) => f.fix && RemoteView.canFix(r, f.fix) && f.fix.type !== 'permissions-prune');
   const chosen = fixable.filter((f) => pick.has(f.id));
+  const handoff = r.remote && !r.remote.unreachable && fixable.length < r.findings.length;
   const fixSel = () => runActions(chosen.map((f) => ({ repo: r, action: f.fix })), { ask: false, hold: FixAll.automatic });
   const ignoreSel = async () => {
     const v = await askInputs({ ...IGNORE_SPEC, title: `Ignore ${plural(chosen.length, 'finding')}` }, {});
@@ -47,7 +48,9 @@ function issuesTab(r) {
   if (!r.findings.length) return [UI.empty('check', 'No issues found', 'Every check passed for this repo.', null, 'good'), ...ignoredFold(r)];
   return [
     h('div', { class: 'listhead' }, UI.tickAll(pick, fixable.map((f) => f.id), renderRepo, 'Select every fixable issue'), filter,
-      h('span', { class: 'muted' }, `${plural(fixable.length, 'issue')} can be fixed here`)),
+      h('span', { class: 'muted' }, `${plural(fixable.length, 'issue')} can be fixed here`),
+      // The rest, written up as one GitHub issue for a person or coding agent (actions-issue.js).
+      handoff ? Object.assign(btn('Hand off the rest…', () => runActions([{ repo: r, action: { type: 'issue-handoff' } }])), { title: 'Open a GitHub issue with the findings GutCheck cannot fix, for you or a coding agent' }) : null),
     UI.bulkBar(chosen.length, 'issue', [btn(`Fix selected (${chosen.length})…`, fixSel, 'primary'), btn('Ignore selected…', ignoreSel)], () => { pick.clear(); renderRepo(); }),
     ...cats.map((cat) => {
       const fs = shown.filter((f) => f.category === cat);
