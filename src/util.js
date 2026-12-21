@@ -57,4 +57,10 @@ function cmpVersion(a, b) {
 // A workflow that failed this many runs in a row is broken, not flaky: a re-run would fail again.
 const BROKEN_RUN_STREAK = 3;
 
-module.exports = { BROKEN_RUN_STREAK, expandHome, NODE_LOCKFILES, installCommand, DAYS_PER_YEAR, MAX_PLAN_ITEMS, COMMAND_TIMEOUT_MS, cmpVersion, DAY, daysAgo, sq, plural, printable, termSafe, jsonSafe, escapeRe, list, HEAVY_DIRS };
+// Runs the jobs given to it one after another: serial()(fn) resolves with fn's result.
+function serial() {
+  let last = Promise.resolve();
+  return (fn) => { const p = last.then(fn); last = p.catch(() => {}); return p; };
+}
+
+module.exports = { serial, BROKEN_RUN_STREAK, expandHome, NODE_LOCKFILES, installCommand, DAYS_PER_YEAR, MAX_PLAN_ITEMS, COMMAND_TIMEOUT_MS, cmpVersion, DAY, daysAgo, sq, plural, printable, termSafe, jsonSafe, escapeRe, list, HEAVY_DIRS };

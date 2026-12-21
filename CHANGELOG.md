@@ -15,6 +15,25 @@ All notable changes to GutCheck. The format follows [Keep a Changelog](https://k
 - **Forks behind their upstream** (`fork-behind`), with a new `fork-sync` action (GitHub's merge-upstream, on GitHub only) and a line on the Settings tab.
 - **Secrets in git history** (`history-secrets`, error): during a Deep scan, when gitleaks or trufflehog is installed, GutCheck scans a bare private copy of the repo (fresh config, no hooks, none of the repo's allowlists) with no network checks, keeps the rule, file and commit, and deletes the copy.
 - **git, gh and your account.** `ws-git-vulnerable` (git before 2.56.1 or its backports: six CVEs fixed in November 2026), `ws-gh-vulnerable` (gh before 2.93.0, CVE-2026-48501), `ws-2fa-off` and `ws-ssh-keys-unused` in the workspace advice.
+- **MCP: revision 2026-07-28.** The server answers `server/discover` and requests without the `initialize` handshake, beside the older revisions.
+- **MCP: cancelling a call.** Cancelling `gutcheck_apply` lets the running plan finish and starts no other; before, the rest of the batch still ran. A cancelled call sends nothing more.
+- `gutcheck_overview`, `gutcheck_findings` and `gutcheck_repo` say when the scan was made (`scannedAt`, `ageMinutes`), since the server keeps it between calls. `gutcheck_repo` takes `rescan: true` to read just that repo again.
+- `gutcheck_findings` filters by `id` (`pr-stale-*` for a family) and `fixable`, and reads on with `offset`.
+- MCP progress while plans are applied and during the clutter, quality and test scans, not only the workspace scan.
+
+### Changed
+
+- MCP results are compact JSON, and one that is too long keeps its shape: lists are shortened and `cut.leftOut` counts what is missing. It used to be cut mid-text, which no client could parse. A plan is shown whole or left out together with its token.
+- MCP arguments are checked before a tool runs. `repos: "alpha"` (text, not a list) used to scan every repo, and an unknown severity returned everything.
+
+### Fixed
+
+- **Bulk fixes from the CLI and MCP are paced by the GitHub API rate limit.** They ran one plan at a time, so the check for several repos never saw more than one.
+- `gutcheck_new` without `rescan` always said there was no earlier scan; it now compares with the stored baseline, without replacing it.
+- Two clutter, quality or test scans asked for at once over MCP no longer fail with "already running": they take turns.
+- Removing a skill, or a repo's MCP server, from `gutcheck_agent_usage` failed with "no longer there", because the path came back with `~`.
+- `gutcheck_plan` after `gutcheck_report` with `cached: true` scans first instead of planning on the stored scan.
+- `gutcheck fix --all` and `gutcheck_plan` with `all: true` show file previews and diffs, as single plans do.
 
 ### Security
 

@@ -62,7 +62,12 @@ function createSeenStore(file, io = fs) {
     try { io.writeFileSync(file + '.tmp', JSON.stringify({ sets: Object.fromEntries(ids.map((k) => [k, all.sets[k]])) }), { mode: 0o600 }); io.renameSync(file + '.tmp', file); } catch {}
     return { compared: !!prev, fresh };
   }
-  return { load, record };
+  // The same comparison without storing anything: reading what is new must not make it old.
+  function compare(root, results, { deep = false } = {}) {
+    const prev = load(root, { deep });
+    return { compared: !!prev, ts: prev ? prev.ts : null, fresh: prev ? newFindings(prev.keys, results.filter((r) => !failedRepo(r))) : [] };
+  }
+  return { load, record, compare };
 }
 
 // settings.schedule: { enabled, hours }. lastTs: the last scheduled (or any) scan's time.
