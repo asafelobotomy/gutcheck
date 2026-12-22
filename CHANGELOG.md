@@ -6,6 +6,7 @@ All notable changes to GutCheck. The format follows [Keep a Changelog](https://k
 
 ### Added
 
+- **Problems have codes, and crashes leave a record.** On uQ, Settings › Problems lists what goes wrong in GutCheck and says what to do: a regular scan that failed, a damaged settings file, a scan that couldn't be saved. `uqctl report --app gutcheck` puts it all in one report. Before, most of these were silent.
 - **Changed settings stand out.** In Settings, the remote repos dialog and the quality limits, a setting that isn't at its default is tinted, and a button beside it says what the default is and puts it back. GutCheck's page in uQ Settings does the same. On uQ, its Highlight changed settings switch turns this off.
 
 ## [0.37.1] - 2026-12-21
