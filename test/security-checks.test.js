@@ -43,8 +43,47 @@ test('workflowSecrets: toJSON(secrets) and secrets: inherit to another repo make
   assert.equal(workflowSecrets(repoWith({ '.github/workflows/a.yml': 'jobs:\n  c:\n    environment: ${{ inputs.env }}\n' })).anyEnvironment, true);
 });
 
+test('workflowSecrets: a secret the workflow can do without is used but not required', () => {
+  const required = (yml) => workflowSecrets(repoWith({ '.github/workflows/a.yml': yml })).required;
+  const step = (env, run) => `jobs:\n  a:\n    steps:\n      - env:\n          ${env}\n        run: |\n          ${run}\n`;
+  assert.deepEqual(required(step('KEY: ${{ secrets.AUR_SSH_KEY }}', 'push "$KEY"')), ['AUR_SSH_KEY']);
+  assert.deepEqual(required(step('KEY: ${{ secrets.AUR_SSH_KEY }}', 'if [ -n "$KEY" ]; then push; fi')), [], 'tested for emptiness');
+  assert.deepEqual(required(step('KEY: ${{ secrets.AUR_SSH_KEY }}', 'if [[ -z "${KEY}" ]]; then exit 0; fi')), []);
+  assert.deepEqual(required(step('KEY: ${{ secrets.AUR_SSH_KEY }}', 'push "${KEY:-none}"')), [], 'a shell default');
+  assert.deepEqual(required(step('KEY: ${{ secrets.AUR_SSH_KEY }}', 'if [ -n "$KEYS" ]; then push "$KEY"; fi')), ['AUR_SSH_KEY'], 'another variable is tested');
+  assert.deepEqual(required('env:\n  KEY: ${{ secrets.K }}\njobs:\n  a:\n    steps:\n      - if: env.KEY != \'\'\n        run: push\n'), []);
+  assert.deepEqual(required('env:\n  T: ${{ secrets.PAT || github.token }}\n  HAS: ${{ secrets.K != \'\' }}\n'), [], 'a fallback, and a comparison');
+  assert.deepEqual(required('jobs:\n  a:\n    steps:\n      - run: cp secrets.yaml x && python -c "import secrets; secrets.token_hex()"\n'), [], 'not an expression');
+  assert.deepEqual(required('on:\n  workflow_call:\n    secrets:\n      T: { required: true }\njobs:\n  a:\n    steps:\n      - run: x ${{ secrets.T }}\n'), [], 'the caller passes it');
+});
+
+test('fetchSecretNames: a personal repo has no organisation secrets, so a missing one is reported', async () => {
+  const dir = tmp();
+  fs.writeFileSync(path.join(dir, 'gh'), `#!/bin/sh
+case "$*" in
+  *organization-secrets*) echo 'HTTP 422' >&2; exit 1;;
+  *secrets*) echo '[{"total_count":0,"secrets":[]}]';;
+esac
+`, { mode: 0o755 });
+  const saved = process.env.PATH;
+  process.env.PATH = `${dir}:${saved}`;
+  try {
+    const { fetchSecretNames } = require('../src/github-security');
+    const wf = { used: ['GONE'], required: ['GONE'], environments: [], anyEnvironment: false, allMaybeUsed: false };
+    const personal = await fetchSecretNames('me/app', [], true, true);
+    assert.deepEqual(personal, { repo: [], org: [], dependabot: [], env: [] });
+    assert.deepEqual(compareSecrets(wf, personal, NOW).missing, ['GONE']);
+    const org = await fetchSecretNames('org/app', [], true, false);
+    assert.equal(org.org, null, 'an organisation list that cannot be read stays unknown');
+    assert.deepEqual(compareSecrets(wf, org, NOW).missing, []);
+  } finally {
+    process.env.PATH = saved;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('compareSecrets: unused, missing (only when every list is known) and old', () => {
-  const wf = { used: ['NPM_TOKEN', 'ORG_ONE', 'GONE'], environments: [], anyEnvironment: false, allMaybeUsed: false };
+  const wf = { used: ['NPM_TOKEN', 'ORG_ONE', 'GONE', 'OPTIONAL'], required: ['NPM_TOKEN', 'ORG_ONE', 'GONE'], environments: [], anyEnvironment: false, allMaybeUsed: false };
   const have = { repo: [{ name: 'NPM_TOKEN', updatedAt: daysAgo(500) }, { name: 'LEFTOVER', updatedAt: daysAgo(10) }], org: ['ORG_ONE'], env: [], dependabot: [] };
   const c = compareSecrets(wf, have, NOW);
   assert.deepEqual(c.unused.map((s) => s.name), ['LEFTOVER']);
@@ -75,7 +114,7 @@ test('open code scanning alerts: warn with critical or high, info otherwise', ()
 });
 
 test('Actions secrets: unused, missing and old become three findings', () => {
-  const sec = { workflowSecrets: { used: ['A', 'MISSING'], environments: [], anyEnvironment: false, allMaybeUsed: false }, secretNames: { repo: [{ name: 'A', updatedAt: daysAgo(400) }, { name: 'UNUSED', updatedAt: daysAgo(1) }], org: [], env: [], dependabot: [] } };
+  const sec = { workflowSecrets: { used: ['A', 'MISSING'], required: ['A', 'MISSING'], environments: [], anyEnvironment: false, allMaybeUsed: false }, secretNames: { repo: [{ name: 'A', updatedAt: daysAgo(400) }, { name: 'UNUSED', updatedAt: daysAgo(1) }], org: [], env: [], dependabot: [] } };
   assert.deepEqual(ids(snap(sec)).sort(), ['actions-secret-missing', 'actions-secret-old', 'actions-secret-unused']);
 });
 

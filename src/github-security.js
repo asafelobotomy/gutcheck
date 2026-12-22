@@ -61,12 +61,13 @@ const fetchCodeAlerts = (key, force) => cached('code', key, force, async () => {
 });
 
 // Actions secret names for the repo, plus the organisation, environment and Dependabot secrets a workflow
-// could also be reading. Environments come from the workflow files (at most MAX_ENVS).
-const fetchSecretNames = (key, envs, force) => cached('names', `${key}:${envs.join(',')}`, force, async () => {
+// could also be reading. Environments come from the workflow files (at most MAX_ENVS). A repo owned by a
+// person has no organisation, and GitHub answers 422 to that read, so there the list is empty, not unknown.
+const fetchSecretNames = (key, envs, force, ownerIsUser = false) => cached('names', `${key}:${envs.join(',')}`, force, async () => {
   const names = (d) => (Array.isArray(d) ? d.map((s) => text(s.name, 200)) : null);
   const [repo, org, dependabot] = await Promise.all([
     get(`repos/${key}/actions/secrets?per_page=100`, { paged: true }),
-    get(`repos/${key}/actions/organization-secrets?per_page=100`, { paged: true }),
+    ownerIsUser ? [] : get(`repos/${key}/actions/organization-secrets?per_page=100`, { paged: true }),
     get(`repos/${key}/dependabot/secrets?per_page=100`, { paged: true }),
   ]);
   let env = [];
@@ -133,7 +134,7 @@ async function enrichSecurity(ref, remote, local, opts = {}) {
   if (admin && codeOn) sec.codeAlerts = await fetchCodeAlerts(key, force);
   if (admin && local.hasWorkflows) {
     const wf = workflowSecrets(local.dir);
-    if (wf) { sec.workflowSecrets = wf; sec.secretNames = await fetchSecretNames(key, wf.environments, force); }
+    if (wf) { sec.workflowSecrets = wf; sec.secretNames = await fetchSecretNames(key, wf.environments, force, r.ownerIsUser); }
   }
   if (admin) sec.access = await fetchAccess(key, ref.owner, force);
   if (admin && r.latestRelease) sec.immutable = await fetchImmutable(key, force);
