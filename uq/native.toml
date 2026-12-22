@@ -14,3 +14,9 @@ files = ["uq/pages/gutcheck/uq-page.js"]
 [uq-pagetest]
 version = "1.1.0"
 dir = "tests/uq"
+
+[uq-diag]
+version = "1.1.0"
+files = ["src/vendor/uq-diag/uq-diag.js"]
+codes = "uq/diag/gutcheck.toml"
+sources = ["src"]

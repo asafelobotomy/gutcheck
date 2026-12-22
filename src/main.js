@@ -2,6 +2,7 @@ const { app, BrowserWindow, ipcMain, dialog, shell, session, clipboard, Tray, Me
 const fs = require('node:fs');
 const path = require('node:path');
 const { fileURLToPath } = require('node:url');
+const diag = require('./diag');
 const github = require('./github');
 const { createService } = require('./service');
 const { appendAudit, readAudit } = require('./audit');
@@ -39,9 +40,12 @@ const trusted = (e) => {
   }
 };
 function handle(channel, fn) {
-  ipcMain.handle(channel, (e, ...args) => {
+  ipcMain.handle(channel, async (e, ...args) => {
     if (!trusted(e)) throw new Error('Untrusted sender');
-    return fn(e, ...args);
+    try { return await fn(e, ...args); } catch (err) {
+      diag.error(`[GUTCHECK-002] ${channel}: ${(err && err.message) || err}`);
+      throw err;
+    }
   });
 }
 const known = new Map(); // path -> latest scan result (only these paths may be acted on)
@@ -138,6 +142,7 @@ async function scheduledScan() {
   } finally {
     send('scan:done', out); // the window hides its progress bar whatever happened
   }
+  if (!out.ok) diag.warn(`[GUTCHECK-001] ${out.error}`);
   const n = sched.notification(out.fresh || []);
   if (n && Notification.isSupported()) {
     const note = new Notification({ title: n.title, body: n.body, icon: path.join(__dirname, 'assets', 'icon.png') });
@@ -164,7 +169,7 @@ const rescan = async (dir) => (await ws.refresh(dir)) || known.get(dir); // same
 const secretsCtl = createSecretsCtl({ dataDir: app.getPath('userData'), settings: { load: loadSettings, update: updateSettings }, audit: (e) => audit({ ...e, via: 'app' }) });
 const service = createService({ known, settings: loadSettings, audit, trash: (f) => shell.trashItem(f), clipboard, rescan, trendStore, updateSettings, secretsCtl, remoteStatus: () => ws && ws.remoteStatus() });
 const remoteCache = createRemoteCache({ root: path.join(app.getPath('userData'), 'remote-cache') });
-ws = createWorkspaceScanner({ known, service, policy: policyNow, seen: seen(), onScanned: (r, results, deep, extraRoots) => { uqStatus.writeStatus(app.getPath('userData'), uqStatus.buildStatus(r, results, { deep, extraRoots, rate: github.getRate() })); writeLastScan(app.getPath('userData'), r, results); }, remote: { settings: () => loadSettings().remote, cache: remoteCache }, extraRoots: (r) => extrasFor(r, loadSettings()), onBegin: (total) => send('scan:begin', { total }), onRepo: (res, done, total, stage) => send('scan:repo', { res, done, total, stage }) });
+ws = createWorkspaceScanner({ known, service, policy: policyNow, seen: seen(), onScanned: (r, results, deep, extraRoots) => { const saved = uqStatus.writeStatus(app.getPath('userData'), uqStatus.buildStatus(r, results, { deep, extraRoots, rate: github.getRate() })); if (!writeLastScan(app.getPath('userData'), r, results) || !saved) diag.warn(`[GUTCHECK-004] could not write to ${app.getPath('userData')}`); }, remote: { settings: () => loadSettings().remote, cache: remoteCache }, extraRoots: (r) => extrasFor(r, loadSettings()), onBegin: (total) => send('scan:begin', { total }), onRepo: (res, done, total, stage) => send('scan:repo', { res, done, total, stage }) });
 
 handle('action:plan', (_e, { items } = {}) => service.planActions(items));
 // The overview's "Fix in all N repos…": one finding id, planned in every repo that has it (bulk.js).
@@ -288,6 +293,7 @@ let uqWatcher = null; // kept for the app's lifetime
 
 // One running copy: a second launch only wakes the first one (singleInstance quits this process).
 if (trayCtl.singleInstance()) {
+  diag.watchApp(app); // a window or helper process that crashed leaves a record
   // Defence in depth: the app loads only its own bundled page, so deny every permission request,
   // all webviews and all new windows.
   app.on('web-contents-created', (_e, contents) => {
@@ -297,14 +303,14 @@ if (trayCtl.singleInstance()) {
     session.defaultSession.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
     session.defaultSession.setPermissionCheckHandler(() => false);
     // A moved or updated AppImage: point the login entry at the copy that is running now.
-    try { if (app.isPackaged && isAutostart(app, { dir: autostartDir() })) setAutostart(app, true, { dir: autostartDir() }); } catch {}
+    try { if (app.isPackaged && isAutostart(app, { dir: autostartDir() })) setAutostart(app, true, { dir: autostartDir() }); } catch (e) { diag.warn(`[GUTCHECK-005] ${e && e.message}`); }
     // Lets the MCP copy agents run tell that it is older than this app (app-version.js).
     if (app.isPackaged) recordAppVersion(app.getPath('userData'), app.getVersion());
     // On uQ the bar's own GutCheck icon replaces the tray icon (gutcheck setup --uq turns it off).
     if (loadSettings().trayIcon !== false) trayCtl.create();
     createWindow();
     uqWatcher = uqTheme.watchTheme(UQ_DIR, () => send(uqTheme.CHANGED));
-    setInterval(() => { scheduledScan().catch(() => {}); }, sched.CHECK_EVERY_MS).unref();
+    setInterval(() => { scheduledScan().catch((e) => diag.warn(`[GUTCHECK-001] ${e && e.message}`)); }, sched.CHECK_EVERY_MS).unref();
   });
   app.on('window-all-closed', () => app.quit());
 }

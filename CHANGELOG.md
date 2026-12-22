@@ -4,6 +4,10 @@ All notable changes to GutCheck. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Added
+
+- **Problems have codes, and crashes leave a record.** On uQ, Settings › Problems lists what goes wrong in GutCheck and says what to do: a regular scan that failed, a damaged settings file, a scan that couldn't be saved. `uqctl report --app gutcheck` puts it all in one report. Before, most of these were silent.
+
 ## [0.37.1] - 2026-12-21
 
 ### Changed
