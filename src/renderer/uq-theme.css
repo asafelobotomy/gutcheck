@@ -18,3 +18,10 @@
 :root[data-uq-variant] .gB { background: color-mix(in srgb, var(--info) 22%, var(--bg)); color: var(--info); }
 :root[data-uq-variant] .gC, :root[data-uq-variant] .r-caution { background: color-mix(in srgb, var(--warn) 22%, var(--bg)); }
 :root[data-uq-variant] .gD, :root[data-uq-variant] .g\?, :root[data-uq-variant] .r-danger { background: color-mix(in srgb, var(--err) 22%, var(--bg)); }
+
+/* The scroll bars (vendor/uq-tokens/uq-scrollbar.css) in GutCheck's own colours, whichever theme is on. */
+:root {
+  --uq-scrollbar-ink: var(--text);
+  --uq-scrollbar-ground: var(--panel);
+  --uq-scrollbar-accent: var(--accent);
+}
