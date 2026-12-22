@@ -58,6 +58,10 @@ package() {
   if [[ -d squashfs-root/resources/uq/pages/gutcheck ]]; then
     install -Dm644 -t "$pkgdir/usr/share/uq/settings/pages/gutcheck" squashfs-root/resources/uq/pages/gutcheck/*
   fi
+  # What GutCheck's problem codes mean, for uQ's Settings > Problems.
+  if [[ -d squashfs-root/resources/uq/diag ]]; then
+    install -Dm644 -t "$pkgdir/usr/share/uq/diag" squashfs-root/resources/uq/diag/*.toml
+  fi
   # Dolphin's right-click Git menu (fetch, pull, push), since 0.34.0. uQportal skips it.
   if [[ -f squashfs-root/resources/desktop/dolphin/gutcheck-git.desktop ]]; then
     install -Dm644 squashfs-root/resources/desktop/dolphin/gutcheck-git.desktop "$pkgdir/usr/share/kio/servicemenus/gutcheck-git.desktop"
