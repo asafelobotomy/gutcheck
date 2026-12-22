@@ -4,6 +4,8 @@ All notable changes to GutCheck. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+## [0.38.2] - 2026-12-22
+
 ### Fixed
 
 - **`actions-secret-missing` works on repos owned by a personal account.** GitHub answers an error to the organisation secrets read there, which GutCheck took as "unknown", so the check never reported anything. It also stays quiet about a secret the workflow can do without: one with a fallback, one tested for being empty, one the caller of a reusable workflow passes in, or text such as `secrets.yaml` that is not a secret.
@@ -622,7 +624,8 @@ All notable changes to GutCheck. The format follows [Keep a Changelog](https://k
 
 - First release: health checks for every git repo in a folder.
 
-[Unreleased]: https://github.com/asafelobotomy/gutcheck/compare/v0.38.1...HEAD
+[Unreleased]: https://github.com/asafelobotomy/gutcheck/compare/v0.38.2...HEAD
+[0.38.2]: https://github.com/asafelobotomy/gutcheck/compare/v0.38.1...v0.38.2
 [0.38.1]: https://github.com/asafelobotomy/gutcheck/compare/v0.38.0...v0.38.1
 [0.38.0]: https://github.com/asafelobotomy/gutcheck/compare/v0.37.1...v0.38.0
 [0.37.1]: https://github.com/asafelobotomy/gutcheck/compare/v0.37.0...v0.37.1
