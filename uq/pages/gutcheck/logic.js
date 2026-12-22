@@ -62,6 +62,15 @@ function parseSetup(r) {
     return { ok: true, workspace: typeof o.workspace === "string" ? UqPage.clip(o.workspace, 1000) : "", extraRoots: extra, timer: o.timer === true, hours: h, index: HOURS.indexOf(h) };
 }
 
+// The settings that aren't at GutCheck's own default, { settingId: the default in words }, which
+// Settings marks: no scheduled scan, and every hour once there is one. The folders are yours to pick.
+function changedSettings(setup) {
+    if (!setup || !setup.ok) return {};
+    var rows = [{ id: "timer", value: setup.timer, "default": false }];
+    if (setup.timer) rows.push({ id: "hours", value: setup.hours, "default": 1, words: hoursLabel(1) });
+    return UqPage.changedSettings(rows);
+}
+
 // What the person typed as a workspace folder, or "" when it can't be one.
 function cleanFolder(text) {
     var t = String(text || "").trim();

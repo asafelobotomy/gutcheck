@@ -57,13 +57,13 @@ const RemoteView = (() => {
       lead: ['GutCheck keeps a shallow copy of each one in its own data folder to check its files. Nothing in them runs, and they are never changed.',
         orgs.length ? `Your organisations: ${orgs.join(', ')}` : 'You are not in any GitHub organisation (or gh could not list them).'],
       fields: [
-        { name: 'enabled', label: 'Check my GitHub repos that are not cloned in this folder', type: 'checkbox' },
+        { name: 'enabled', label: 'Check my GitHub repos that are not cloned in this folder', type: 'checkbox', standard: false },
         { name: 'orgs', label: 'Organisations to include (comma-separated)', placeholder: 'acme, my-org' },
-        { name: 'forks', label: 'Include forks', type: 'checkbox' },
-        { name: 'archived', label: 'Include archived repos', type: 'checkbox' },
+        { name: 'forks', label: 'Include forks', type: 'checkbox', standard: false },
+        { name: 'archived', label: 'Include archived repos', type: 'checkbox', standard: false },
         { name: 'skip', label: 'Leave out (owner/name, comma-separated)', placeholder: 'me/old-thing' },
-        { name: 'maxSizeMB', label: 'Largest repo to download (MB)' },
-        { name: 'cacheMaxGB', label: 'Space for downloaded copies (GB)' },
+        { name: 'maxSizeMB', label: 'Largest repo to download (MB)', standard: String(info.defaults.maxSizeMB) },
+        { name: 'cacheMaxGB', label: 'Space for downloaded copies (GB)', standard: String(info.defaults.cacheMaxGB) },
         { name: 'clear', label: `Delete the downloaded copies now (${size(info.cacheBytes)})`, type: 'checkbox' },
       ],
     }, { ...s, orgs: s.orgs.join(', '), skip: s.skip.join(', '), maxSizeMB: String(s.maxSizeMB), cacheMaxGB: String(s.cacheMaxGB), clear: false });
