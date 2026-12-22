@@ -39,6 +39,7 @@ jobs:
       - name: Opens fast, rests, quits
         run: |
           sudo apt-get update -q && sudo apt-get install -y -q xvfb dbus libgtk-3-0t64 libnss3 libasound2t64
+          npx install-electron  # npm ci no longer downloads it
           python3 scripts/check-uq-speed.py --settle 10 -- node_modules/electron/dist/electron --no-sandbox .
 
   # GutCheck's uQ Settings page, offscreen with uQ's stub components (tests/uq).
