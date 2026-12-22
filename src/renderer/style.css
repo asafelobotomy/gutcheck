@@ -237,6 +237,10 @@ pre.warnbox { border-left: 3px solid var(--warn); color: var(--warn); }
 div.warnbox { font-size: 12px; border-left: 3px solid var(--warn); color: var(--warn); padding: 4px 8px; margin: 6px 0; }
 .modal h4 { margin: 16px 0 4px; font-size: 13px; } .modal .plans { max-height: 52vh; overflow: auto; }
 .modal .lead { margin: 0 0 8px; font-size: 12px; }
+/* A setting that isn't at its default (modals.js markChanged). uQ's switch for it is data-uq-changed. */
+.changed { background: color-mix(in srgb, var(--accent) 13%, transparent); box-shadow: inset 3px 0 0 var(--accent); border-radius: 6px; padding: 6px 8px 6px 11px; position: relative; }
+.changed .undo { margin-left: auto; } .changed:not(.chk) .undo { position: absolute; top: 2px; right: 4px; }
+:root[data-uq-changed="off"] .changed { background: none; box-shadow: none; padding: 0; } :root[data-uq-changed="off"] .undo { display: none; }
 .wcard { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin-bottom: 12px; } .wcard > b { display: block; margin-bottom: 4px; } .wcard .frow.chk { margin-top: 8px; } .wfields { margin-top: 8px; }
 .steps { display: flex; gap: 4px; margin: 0 0 12px; } .steps span { flex: 1; height: 4px; border-radius: 2px; background: var(--panel2); } .steps span.done { background: var(--accent); } .steps span.now { background: color-mix(in srgb, var(--accent) 55%, var(--panel2)); }
 .rule-value { display: block; margin-top: 6px; white-space: pre-wrap; word-break: break-all; }

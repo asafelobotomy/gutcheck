@@ -23,6 +23,15 @@ SettingsPage {
 
     pageId: "gutcheck"
 
+    /// The rows that aren't at their default, which Settings marks and can put back.
+    readonly property var changedSettings: Logic.changedSettings(page.setup)
+    function resetSetting(settingId) {
+        if (settingId === "timer")
+            page.run("schedule-off", []);
+        else if (settingId === "hours")
+            page.run("schedule", ["1"]);
+    }
+
     readonly property var colors: (ctx && ctx.theme && ctx.theme.colors) || ({})
     readonly property color muted: colors.text_muted || "gray"
     readonly property color errorColor: colors.error || "red"

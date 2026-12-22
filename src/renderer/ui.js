@@ -32,6 +32,7 @@ const UI = (() => {
     eyeoff: 'M2 2l12 12M6.5 4.2A7 7 0 0 1 15 8a8 8 0 0 1-2 2.6M4 5.5A8 8 0 0 0 1 8a7 7 0 0 0 9 3.6',
     external: 'M9 2h5v5M14 2 7 9M12 10v4H2V4h4',
     copy: 'M5 5h9v9H5zM2 11V2h9',
+    undo: 'M6 3 3 6l3 3M3 6h6a4 4 0 0 1 0 8H6',
     refresh: 'M13 3v4H9M3 13V9h4M3.5 6A5 5 0 0 1 13 7M12.5 10A5 5 0 0 1 3 9',
     chevron: 'M6 4l4 4-4 4',
     arrowup: 'M8 13V3M4 7l4-4 4 4',

@@ -1,0 +1,46 @@
+# GutCheck's problem codes for uQ (`uqctl log`, `uqctl explain`, Settings › Problems). Installed as
+# /usr/share/uq/diag/gutcheck.toml. A code never changes meaning: set `retired = true` on one
+# nothing logs any more, and give a new problem the next number.
+app = "GutCheck"
+identifiers = ["gutcheck"]
+
+[[code]]
+id = "GUTCHECK-001"
+severity = "warn"
+title = "GutCheck's own regular scan failed"
+means = "The scan it does by itself didn't finish, so the bar icon and notifications may be out of date."
+fix = "Open GutCheck and scan yourself: it says what went wrong. It tries again by itself later."
+page = "gutcheck"
+
+[[code]]
+id = "GUTCHECK-002"
+severity = "error"
+title = "Something you did in GutCheck didn't work"
+means = "GutCheck ran into an error it didn't expect. The message says which part and why."
+fix = "Try it again. If it happens every time, copy a report."
+page = "gutcheck"
+
+[[code]]
+id = "GUTCHECK-003"
+severity = "warn"
+title = "GutCheck's settings file was damaged"
+means = "GutCheck couldn't read its settings and started with the standard ones. Your old file is kept beside it, with .bad at the end of its name."
+fix = "Set your choices again in GutCheck, or repair the .bad file and rename it back."
+page = "gutcheck"
+
+[[code]]
+id = "GUTCHECK-004"
+severity = "warn"
+title = "GutCheck couldn't save a scan"
+means = "The scan worked, but its result couldn't be saved, so the bar icon keeps showing an older one."
+fix = "Check that the disk isn't full and that GutCheck's folder in ~/.config belongs to you, then scan again."
+page = "gutcheck"
+command = "sudo chown -R \"$USER\": ~/.config/gutcheck"
+
+[[code]]
+id = "GUTCHECK-005"
+severity = "warn"
+title = "GutCheck may not start when you log in"
+means = "It couldn't bring its login entry up to date, so the old one may point at a copy that is gone."
+fix = "In GutCheck's settings, switch starting at login off and on again."
+page = "gutcheck"

@@ -21,6 +21,26 @@ test('Startup, tray and schedule dialog loads the current options and saves the 
   assert.match(t.$('#toast').textContent, /saved/i);
 });
 
+test('settings that are not at their default are marked, and the button puts them back', async () => {
+  const t = await boot();
+  click(t.$('#background'));
+  await tick();
+  const marked = () => t.$$('.modal .changed').map((r) => r.textContent.trim().slice(0, 12));
+  assert.deepEqual(marked(), ['Minimise to ']);
+  const undo = t.$('.modal .changed .undo');
+  assert.equal(undo.getAttribute('aria-label'), 'Back to the default (off)');
+  click(undo);
+  assert.deepEqual(marked(), []);
+  assert.equal(undo.hidden, true);
+  const every = t.$('.modal select');
+  every.value = '6';
+  every.dispatchEvent(new t.w.Event('change', { bubbles: true }));
+  assert.match(t.$('.modal .changed .undo').title, /default \(day\)/);
+  click(t.$$('.modal button').find((b) => b.textContent === 'Save'));
+  await tick();
+  assert.equal(t.calls.find((c) => c[0] === 'background')[1].minimizeToTray, false);
+});
+
 test('dashboard shows KPI cards, panels and a heatmap after a scan', async () => {
   const t = await boot();
   await scan(t);

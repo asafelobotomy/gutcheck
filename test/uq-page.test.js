@@ -35,6 +35,15 @@ test('uQ page: setup, hours and folders', async () => {
   assert.equal(L.failure({ cancelled: true, error: 'Cancelled' }), '');
 });
 
+test('uQ page: what is not at its default', async () => {
+  const L = await load();
+  const changed = (output) => L.changedSettings(L.parseSetup({ code: 0, output: { ok: true, ...output } }));
+  assert.deepEqual(L.changedSettings(null), {});
+  assert.deepEqual(changed({ timer: false, hours: 6 }), {}, 'the hours mean nothing without a schedule');
+  assert.deepEqual(changed({ timer: true, hours: 1 }), { timer: 'Off' });
+  assert.deepEqual(changed({ timer: true, hours: 6 }), { timer: 'Off', hours: 'Every hour' });
+});
+
 test('uQportal menu file: fixed /usr/bin/gutcheck commands that answer JSON, headless', () => {
   const fs = require('node:fs');
   const text = fs.readFileSync(path.join(__dirname, '..', 'desktop', 'uqportal', 'gutcheck.menu'), 'utf8');

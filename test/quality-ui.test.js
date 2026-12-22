@@ -27,14 +27,14 @@ test('code quality form validates and saves limits, then rescans', async () => {
   await tick(80);
   const [max, ignore] = t.$$('.qform input');
   max.value = '12';
-  click(t.$$('.qform button')[0]);
+  click(t.$('.qform button:not(.undo)'));
   await tick();
   assert.equal(t.calls.filter((c) => c[0] === 'qualitySet').length, 0, 'invalid limits are rejected in the form');
   assert.match(t.$('#toast').textContent, /20 to 20000/);
   max.value = '250';
   t.$('.qform select').value = 'code';
   ignore.value = 'legacy/, *.generated.ts';
-  click(t.$$('.qform button')[0]);
+  click(t.$('.qform button:not(.undo)'));
   await tick(80);
   assert.deepEqual(t.calls.find((c) => c[0] === 'qualitySet')[1], { maxLines: 250, locMode: 'code', ignore: ['legacy/', '*.generated.ts'] });
   assert.equal(t.calls.filter((c) => c[0] === 'qualityScan').length, 2);

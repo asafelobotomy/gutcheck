@@ -3,6 +3,9 @@
 // Run with node (`node src/cli.js ...`, or `gutcheck ...` once linked) or from the AppImage
 // (`GutCheck.AppImage --cli ...`, `GutCheck.AppImage --mcp`).
 
+// Set by entry.js to run as plain Node; the programs GutCheck starts (an Electron editor, say) must not get it.
+delete process.env.ELECTRON_RUN_AS_NODE;
+
 const { createEngine } = require('./engine');
 const { printable: P, termSafe, jsonSafe } = require('./util');
 const { summarizeLocalOnly } = require('./local-only');
@@ -297,9 +300,10 @@ async function main(argv, { out: rawOut = (s) => process.stdout.write(s + '\n'),
 }
 
 if (require.main === module) {
+  const diag = require('./diag');
   // `gutcheck findings | head` closes the pipe early: stop quietly instead of throwing EPIPE.
   for (const st of [process.stdout, process.stderr]) st.on('error', (e) => { if (e && e.code === 'EPIPE') process.exit(0); throw e; });
-  main(process.argv.slice(2)).then((code) => { process.exitCode = code; }, (e) => { process.stderr.write(`gutcheck: ${e && e.stack}\n`); process.exitCode = 1; });
+  main(process.argv.slice(2)).then((code) => { process.exitCode = code; }, (e) => { diag.recordCrash(e); process.stderr.write(`gutcheck: ${e && e.stack}\n`); process.exitCode = 1; });
 }
 
 module.exports = { main, parseArgs, parseValue };
