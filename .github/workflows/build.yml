@@ -34,6 +34,12 @@ jobs:
       - run: npm test
       # Electron itself ships inside the app, so dev dependencies are audited too.
       - run: npm audit
+      # uQ's uq-speed kit: the window opens fast, rests while idle, and quits. Electron's own sandbox
+      # needs a root-owned helper that only the package installs.
+      - name: Opens fast, rests, quits
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q xvfb dbus libgtk-3-0t64 libnss3 libasound2t64
+          python3 scripts/check-uq-speed.py --settle 10 -- node_modules/electron/dist/electron --no-sandbox .
 
   # GutCheck's uQ Settings page, offscreen with uQ's stub components (tests/uq).
   uq-page:
