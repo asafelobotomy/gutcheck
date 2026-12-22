@@ -4,6 +4,10 @@ All notable changes to GutCheck. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Added
+
+- **Changed settings stand out.** In Settings, the remote repos dialog and the quality limits, a setting that isn't at its default is tinted, and a button beside it says what the default is and puts it back. GutCheck's page in uQ Settings does the same. On uQ, its Highlight changed settings switch turns this off.
+
 ## [0.37.1] - 2026-12-21
 
 ### Changed

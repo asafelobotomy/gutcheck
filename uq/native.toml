@@ -1,6 +1,6 @@
 # uQ kits this repo vendors unchanged (uQ's native/README.md). CI: scripts/check-uq-native.sh
 [uq-tokens]
-version = "1.1.0"
+version = "1.2.0"
 files = ["src/vendor/uq-tokens/uq-tokens.js"]
 
 [uq-loc]
@@ -8,7 +8,7 @@ version = "1.0.1"
 files = ["scripts/check-loc.sh"]
 
 [uq-page]
-version = "1.0.0"
+version = "1.1.0"
 files = ["uq/pages/gutcheck/uq-page.js"]
 
 [uq-pagetest]

@@ -59,7 +59,7 @@ test('a remote repo\'s detail: not cloned here, no folder or file buttons, API f
 });
 
 test('Settings > Remote repos loads, saves and clears the cache', async () => {
-  const t = await boot({ repos, remote: { settings: { enabled: false, orgs: [], forks: false, archived: false, skip: [], maxSizeMB: 500, cacheMaxGB: 5 }, status: null, cacheBytes: 3 * 1024 * 1024, orgs: ['acme'] } });
+  const t = await boot({ repos, remote: { settings: { enabled: false, orgs: [], forks: false, archived: false, skip: [], maxSizeMB: 500, cacheMaxGB: 5 }, defaults: { maxSizeMB: 500, cacheMaxGB: 5 }, status: null, cacheBytes: 3 * 1024 * 1024, orgs: ['acme'] } });
   click(t.$('#background'));
   await tick();
   click(t.$$('.modal button').find((b) => /GitHub repos not cloned here/.test(b.textContent)));

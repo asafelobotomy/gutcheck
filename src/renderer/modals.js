@@ -41,6 +41,25 @@ const INPUTS = {
   'add-file': { title: 'Add file', fields: [{ name: 'commit', label: 'Also commit the new file', type: 'checkbox' }] },
 };
 
+// A control that isn't at its default: its row is tinted, and a button beside it says what the
+// default is and puts it back. On uQ the "Highlight changed settings" switch hides both (style.css).
+const boxValue = (el) => (el.type === 'checkbox' ? el.checked : el.value.trim());
+function markChanged(row, el, standard) {
+  const words = el.tagName === 'SELECT' ? [...el.options].find((o) => o.value === standard)?.textContent : { true: 'on', false: 'off', '': 'empty' }[String(standard)] || String(standard);
+  const undo = UI.iconOnly('undo', `Back to the default (${words})`, (e) => {
+    e.preventDefault();
+    if (el.type === 'checkbox') el.checked = standard; else el.value = standard;
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+    el.focus();
+  }, 'undo ghost');
+  const update = () => { undo.hidden = boxValue(el) === standard; row.classList.toggle('changed', !undo.hidden); };
+  el.addEventListener('change', update);
+  el.addEventListener('input', update);
+  row.append(undo);
+  update();
+  return row;
+}
+
 function askInputs(spec, values) {
   return modal((box, close) => {
     const inputs = {};
@@ -53,13 +72,14 @@ function askInputs(spec, values) {
       if (f.type === 'checkbox') el.checked = !!v;
       else if (v != null) el.value = v;
       inputs[f.name] = el;
-      return f.type === 'checkbox' ? h('label', { class: 'frow chk' }, el, ' ', f.label) : h('label', { class: 'frow' }, h('span', {}, f.label), el);
+      const row = f.type === 'checkbox' ? h('label', { class: 'frow chk' }, el, ' ', f.label) : h('label', { class: 'frow' }, h('span', {}, f.label), el);
+      return f.standard === undefined ? row : markChanged(row, el, f.standard);
     });
     const submit = () => {
       const out = {};
       for (const f of spec.fields) {
         const el = inputs[f.name];
-        out[f.name] = f.type === 'checkbox' ? el.checked : el.value.trim();
+        out[f.name] = boxValue(el);
         if (f.required && !out[f.name]) { el.focus(); return; }
       }
       close(out);
@@ -169,11 +189,11 @@ const BACKGROUND_SPEC = {
     h('h4', {}, 'Remote repos'), h('p', { class: 'sub' }, 'Also check your GitHub repos that are not cloned in this folder.'),
     h('div', {}, h('button', { onclick: () => { close(null); RemoteView.openSettings(); } }, 'GitHub repos not cloned here…'))],
   fields: [
-    { name: 'launchOnStartup', label: 'Launch GutCheck when I log in (starts in the tray)', type: 'checkbox' },
-    { name: 'minimizeToTray', label: 'Minimise to the system tray', type: 'checkbox' },
-    { name: 'closeToTray', label: 'Closing the window keeps GutCheck running in the tray (quit from the tray menu)', type: 'checkbox' },
-    { name: 'scheduleEnabled', label: 'Scan the workspace on a schedule while GutCheck runs, and notify me about new warnings and errors', type: 'checkbox' },
-    { name: 'scheduleHours', label: 'Scan every', type: 'select', options: [['1', 'hour'], ['3', '3 hours'], ['6', '6 hours'], ['12', '12 hours'], ['24', 'day'], ['72', '3 days'], ['168', 'week']] },
+    { name: 'launchOnStartup', label: 'Launch GutCheck when I log in (starts in the tray)', type: 'checkbox', standard: false },
+    { name: 'minimizeToTray', label: 'Minimise to the system tray', type: 'checkbox', standard: false },
+    { name: 'closeToTray', label: 'Closing the window keeps GutCheck running in the tray (quit from the tray menu)', type: 'checkbox', standard: false },
+    { name: 'scheduleEnabled', label: 'Scan the workspace on a schedule while GutCheck runs, and notify me about new warnings and errors', type: 'checkbox', standard: false },
+    { name: 'scheduleHours', label: 'Scan every', type: 'select', standard: '24', options: [['1', 'hour'], ['3', '3 hours'], ['6', '6 hours'], ['12', '12 hours'], ['24', 'day'], ['72', '3 days'], ['168', 'week']] },
   ],
 };
 

@@ -34,7 +34,7 @@ function qualityForm(cfg, lim = { min: 20, max: 20000 }) {
   });
   return UI.fold('quality|limits', [h('span', { class: 'ftitle' }, 'Limits'), h('span', { class: 'chip' }, `${cfg.maxLines} lines per file`), h('span', { class: 'chip' }, cfg.locMode === 'code' ? 'code lines only' : 'all lines'), h('span', { class: 'chip' }, cfg.ignore.length ? plural(cfg.ignore.length, 'ignore rule') : 'nothing ignored')],
     h('div', { class: 'qform' },
-      h('label', {}, h('span', {}, 'Max lines per file'), max), h('label', {}, h('span', {}, 'Count'), mode),
+      markChanged(h('label', {}, h('span', {}, 'Max lines per file'), max), max, '400'), markChanged(h('label', {}, h('span', {}, 'Count'), mode), mode, 'total'),
       h('label', { class: 'wide' }, h('span', {}, 'Ignore (comma separated: folder/, *.ext or part of a path)'), ignore), save), { cls: 'cat' });
 }
 
