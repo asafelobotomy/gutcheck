@@ -269,7 +269,7 @@ handle('agents:copy', (_e, { id, allowActions } = {}) => {
 });
 
 // Repos on GitHub not cloned here: settings (only the remote keys, cleaned), your orgs, the cache.
-handle('remote:get', () => ({ settings: normalizeRemoteSettings(loadSettings().remote), status: ws.remoteStatus(), cacheBytes: remoteCache.sizeBytes() }));
+handle('remote:get', () => ({ settings: normalizeRemoteSettings(loadSettings().remote), defaults: normalizeRemoteSettings(), status: ws.remoteStatus(), cacheBytes: remoteCache.sizeBytes() }));
 handle('remote:set', (_e, patch) => { const next = normalizeRemoteSettings({ ...normalizeRemoteSettings(loadSettings().remote), ...(patch && typeof patch === 'object' && !Array.isArray(patch) ? patch : {}) }); updateSettings({ remote: next }); return next; });
 handle('remote:orgs', async () => { const r = await run('gh', ['api', 'user/orgs', '--jq', '.[].login']); return r.ok ? r.stdout.split('\n').map((s) => s.trim()).filter(validOwner) : []; });
 handle('remote:clear', () => { const freedBytes = remoteCache.sizeBytes(); remoteCache.clear(); return { freedBytes }; });
