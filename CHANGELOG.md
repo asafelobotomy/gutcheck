@@ -4,16 +4,18 @@ All notable changes to GutCheck. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+## [0.38.1] - 2026-12-22
+
+### Changed
+
+- **Scroll bars are thin and stay where you can see them.** Every list shows a thin scroll bar while there is more than fits, in the app's colours. On uQ 0.3.112 or newer, Settings › Look and layouts › Windows sets how wide it is and whether it hides until you scroll.
+
 ## [0.38.0] - 2026-12-22
 
 ### Added
 
 - **Problems have codes, and crashes leave a record.** On uQ, Settings › Problems lists what goes wrong in GutCheck and says what to do: a regular scan that failed, a damaged settings file, a scan that couldn't be saved. `uqctl report --app gutcheck` puts it all in one report. Before, most of these were silent.
 - **Changed settings stand out.** In Settings, the remote repos dialog and the quality limits, a setting that isn't at its default is tinted, and a button beside it says what the default is and puts it back. GutCheck's page in uQ Settings does the same. On uQ, its Highlight changed settings switch turns this off.
-
-### Changed
-
-- **Scroll bars are thin and stay where you can see them.** Every list shows a thin scroll bar while there is more than fits, in the app's colours. On uQ 0.3.112 or newer, Settings › Look and layouts › Windows sets how wide it is and whether it hides until you scroll.
 
 ## [0.37.1] - 2026-12-21
 
@@ -616,7 +618,8 @@ All notable changes to GutCheck. The format follows [Keep a Changelog](https://k
 
 - First release: health checks for every git repo in a folder.
 
-[Unreleased]: https://github.com/asafelobotomy/gutcheck/compare/v0.38.0...HEAD
+[Unreleased]: https://github.com/asafelobotomy/gutcheck/compare/v0.38.1...HEAD
+[0.38.1]: https://github.com/asafelobotomy/gutcheck/compare/v0.38.0...v0.38.1
 [0.38.0]: https://github.com/asafelobotomy/gutcheck/compare/v0.37.1...v0.38.0
 [0.37.1]: https://github.com/asafelobotomy/gutcheck/compare/v0.37.0...v0.37.1
 [0.37.0]: https://github.com/asafelobotomy/gutcheck/compare/v0.36.0...v0.37.0
