@@ -4,6 +4,8 @@ All notable changes to GutCheck. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+## [0.38.0] - 2026-12-22
+
 ### Added
 
 - **Problems have codes, and crashes leave a record.** On uQ, Settings › Problems lists what goes wrong in GutCheck and says what to do: a regular scan that failed, a damaged settings file, a scan that couldn't be saved. `uqctl report --app gutcheck` puts it all in one report. Before, most of these were silent.
@@ -614,7 +616,8 @@ All notable changes to GutCheck. The format follows [Keep a Changelog](https://k
 
 - First release: health checks for every git repo in a folder.
 
-[Unreleased]: https://github.com/asafelobotomy/gutcheck/compare/v0.37.1...HEAD
+[Unreleased]: https://github.com/asafelobotomy/gutcheck/compare/v0.38.0...HEAD
+[0.38.0]: https://github.com/asafelobotomy/gutcheck/compare/v0.37.1...v0.38.0
 [0.37.1]: https://github.com/asafelobotomy/gutcheck/compare/v0.37.0...v0.37.1
 [0.37.0]: https://github.com/asafelobotomy/gutcheck/compare/v0.36.0...v0.37.0
 [0.36.0]: https://github.com/asafelobotomy/gutcheck/compare/v0.35.1...v0.36.0
