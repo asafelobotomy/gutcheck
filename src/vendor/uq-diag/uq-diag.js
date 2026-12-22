@@ -1,4 +1,4 @@
-// uq-diag 1.1.0
+// uq-diag 1.1.2
 //
 // uQ's log format and crash records for a Node or Electron app. Vendor this file unchanged (see
 // uQ's native/uq-diag/README.md); it needs only Node's own modules.
@@ -21,7 +21,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 // The version of this file; check-uq-native.sh compares it with the one a repo pins.
-const VERSION = '1.1.0';
+const VERSION = '1.1.1';
 const STILL_RUNNING_MS = 2000;
 const CODE = /\[([A-Z][A-Z0-9]{0,11}-[0-9]{3})\]/;
 
@@ -62,9 +62,10 @@ function crashDir(env = process.env) {
 // half of one); the folder.
 function saveCrash(record, dir = crashDir()) {
   const folder = path.join(dir, `${record.program}-${record.time}-${record.pid}`);
-  fs.mkdirSync(folder, { recursive: true });
+  // Only for their owner: a message or a path may say more than others should read.
+  fs.mkdirSync(folder, { recursive: true, mode: 0o700 });
   const tmp = path.join(folder, '.crash.json.tmp');
-  fs.writeFileSync(tmp, JSON.stringify(record, null, 2) + '\n', { flush: true });
+  fs.writeFileSync(tmp, JSON.stringify(record, null, 2) + '\n', { flush: true, mode: 0o600 });
   fs.renameSync(tmp, path.join(folder, 'crash.json'));
   return folder;
 }
