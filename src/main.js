@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { fileURLToPath } = require('node:url');
 const diag = require('./diag');
+const { writeAtomic } = require('./atomic');
 const github = require('./github');
 const { createService } = require('./service');
 const { appendAudit, readAudit } = require('./audit');
@@ -76,10 +77,11 @@ function createWindow() {
   win.webContents.on('will-navigate', (e) => e.preventDefault());
 }
 
-// Only GitHub pages and the agents' own MCP docs (linked from Settings > AI agents) open externally.
+// Only GitHub pages, an AUR package page (aur.js) and the agents' own MCP docs (linked from Settings >
+// AI agents) open externally.
 const AGENT_DOCS = new Set(require('./agent-connect').clients().map((c) => c.docs));
 function openExternal(url) {
-  if (/^https:\/\/github\.com\//.test(url) || AGENT_DOCS.has(url)) shell.openExternal(url);
+  if (/^https:\/\/(?:github\.com|aur\.archlinux\.org\/packages)\//.test(url) || AGENT_DOCS.has(url)) shell.openExternal(url);
 }
 
 handle('settings:get', () => loadSettings());
@@ -162,7 +164,7 @@ const audit = (entry) => appendAudit(auditFile(), entry);
 const trendFile = () => path.join(app.getPath('userData'), 'trend.json');
 const trendStore = {
   read: () => JSON.parse(fs.readFileSync(trendFile(), 'utf8')),
-  write: (a) => { const f = trendFile(); fs.writeFileSync(f + '.tmp', JSON.stringify(a)); fs.renameSync(f + '.tmp', f); },
+  write: (a) => writeAtomic(trendFile(), JSON.stringify(a)),
 };
 const rescan = async (dir) => (await ws.refresh(dir)) || known.get(dir); // same depth as the scan it came from
 // Secret files and their password-manager backup: the only code that runs a vault CLI (secrets-ctl.js).

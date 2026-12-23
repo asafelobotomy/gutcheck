@@ -77,4 +77,4 @@ function ignoredLines(r, t) {
   return out.length ? out.join('\n') : null;
 }
 
-module.exports = { SECURITY_IDS, isSecurity, canRepoIgnore, agentIgnoreRefusal, MIN_PREFIX, wildcardOk, SHORT_WHY, FROM_REPO, LABEL, ignoreView, ignoredLines };
+module.exports = { SECURITY_IDS, SECURITY_PREFIXES, SECURITY_CATEGORIES, isSecurity, canRepoIgnore, agentIgnoreRefusal, MIN_PREFIX, wildcardOk, SHORT_WHY, FROM_REPO, LABEL, ignoreView, ignoredLines };

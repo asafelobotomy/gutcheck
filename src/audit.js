@@ -1,6 +1,7 @@
 // Append-only action history, one JSON object per line. Rotated so it cannot grow without bound.
 
 const fs = require('node:fs');
+const { writeAtomic } = require('./atomic');
 
 const MAX_BYTES = 1024 * 1024; // rotate above this
 const KEEP_LINES = 500;
@@ -10,8 +11,7 @@ function appendAudit(file, entry, io = fs) {
     io.appendFileSync(file, JSON.stringify({ ts: new Date().toISOString(), ...entry }) + '\n', { mode: 0o600 });
     if (io.statSync(file).size > MAX_BYTES) {
       const lines = io.readFileSync(file, 'utf8').split('\n').filter(Boolean).slice(-KEEP_LINES);
-      io.writeFileSync(file + '.tmp', lines.join('\n') + '\n', { mode: 0o600 });
-      io.renameSync(file + '.tmp', file);
+      writeAtomic(file, lines.join('\n') + '\n', { io });
     }
   } catch {}
 }

@@ -45,4 +45,12 @@ function agentRootRefusal(want, s) {
   return 'That folder is outside the workspace the user chose in GutCheck. An agent can scan that workspace or a folder inside it; ask the user to change the workspace in the app or with "gutcheck scan <folder>".';
 }
 
-module.exports = { dataDir, runDir, remoteCacheRoot, remoteDir, remoteKeyFromDir, APP_NAME, agentRootRefusal };
+// True when `root` is not the user's workspace itself but a folder inside it: an agent's scan of one
+// part must not stand in for the user's last scan (audit 2026-12-23, H2).
+function agentRootPartial(root, s) {
+  const real = (p) => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
+  const own = [s.root, s.cliRoot].filter((x) => typeof x === 'string' && x).map(real);
+  return typeof root === 'string' && !!root && own.length > 0 && !own.includes(real(root));
+}
+
+module.exports = { agentRootPartial, dataDir, runDir, remoteCacheRoot, remoteDir, remoteKeyFromDir, APP_NAME, agentRootRefusal };

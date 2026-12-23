@@ -4,6 +4,7 @@
 // It holds what the scan found: findings never carry secret values (AGENTS.md), so neither does this.
 
 const fs = require('node:fs');
+const { writeAtomic } = require('./atomic');
 const path = require('node:path');
 
 const FILE = 'last-scan.json';
@@ -13,8 +14,7 @@ function writeLastScan(dir, root, results, { now = Date.now(), io = fs } = {}) {
   const file = path.join(dir, FILE);
   try {
     io.mkdirSync(dir, { recursive: true, mode: 0o700 });
-    io.writeFileSync(file + '.tmp', JSON.stringify({ version: VERSION, ts: now, root, results: (results || []).filter(Boolean) }), { mode: 0o600 });
-    io.renameSync(file + '.tmp', file);
+    writeAtomic(file, JSON.stringify({ version: VERSION, ts: now, root, results: (results || []).filter(Boolean) }), { io });
     return true;
   } catch { return false; }
 }

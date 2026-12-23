@@ -21,7 +21,7 @@ test('a damaged settings file is kept aside and said once', () => {
   fs.writeFileSync(file, '{ not json');
   const r = node(`const s = require(${JSON.stringify(path.join(SRC, 'settings.js'))}).createSettingsStore(${JSON.stringify(file)}); s.load(); s.load();`);
   assert.equal(r.status, 0);
-  assert.equal(r.stderr, `gutcheck: [GUTCHECK-003] ${file} could not be read; kept as ${file}.bad\n`);
+  assert.equal(r.stderr, `gutcheck: [GUTCHECK-003] ${file} could not be read; kept as ${file}.bad. Read-only mode is on until you turn it off.\n`);
   assert.equal(fs.readFileSync(`${file}.bad`, 'utf8'), '{ not json');
 });
 

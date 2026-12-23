@@ -7,7 +7,6 @@
 const path = require('node:path');
 const { runDir } = require('../paths');
 const fs = require('node:fs');
-const os = require('node:os');
 const { INSTALL } = require('./stack');
 
 const COVERAGE_TIMEOUT_MS = 30 * 60 * 1000;
@@ -19,8 +18,9 @@ const MUTATION_TIMEOUT_MS = 3 * 60 * 60 * 1000;
 // python, node_modules/.bin) are looked up on disk, never run.
 // The neutral folder is a new private one, not the shared /tmp, where another user could plant a
 // .cargo/config.toml or a pytest.py (audit B11).
-let probeDir = null;
-const neutral = () => (probeDir = probeDir && fs.existsSync(probeDir) ? probeDir : fs.mkdtempSync(path.join(os.tmpdir(), 'gutcheck-probe-')));
+const { privateTmp } = require('../tmp-sweep');
+let probeDir = null; // removed when GutCheck exits; a killed run's folder goes at the next start (tmp-sweep.js)
+const neutral = () => (probeDir = probeDir && fs.existsSync(probeDir) ? probeDir : privateTmp('gutcheck-probe-', { onExit: true }));
 const ok = async (ctx, cmd, args) => (await ctx.run(cmd, args, { cwd: neutral(), timeout: 60000 })).ok;
 const FIND_SPEC = 'import importlib.util as u, sys; sys.exit(0 if all(u.find_spec(m) for m in sys.argv[1:]) else 1)';
 // Python modules: in a virtualenv, by their folder or file in site-packages; else ask the user's python3.

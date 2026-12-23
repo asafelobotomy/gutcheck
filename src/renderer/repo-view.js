@@ -20,7 +20,7 @@ function findingEl(r, f, pick) {
     UI.icon(SEV_ICON[f.severity] || 'dot', 'sev'),
     h('div', { class: 't' }, h('b', {}, f.title), h('span', {}, f.detail || '')),
     h('div', { class: 'facts' },
-      f.url ? UI.iconOnly('external', 'Open ↗', () => window.api.openUrl(f.url), 'ghost', 'Open on GitHub') : null,
+      f.url ? UI.iconOnly('external', 'Open ↗', () => window.api.openUrl(f.url), 'ghost', /^https:\/\/aur\.archlinux\.org\//.test(f.url) ? 'Open on the AUR' : 'Open on GitHub') : null,
       !fix ? null : fix.type === 'permissions-prune' ? btn('Review rules…', () => reviewRules(r, fix.hashes)) : btn(fix.label, () => runActions([{ repo: r, action: fix }]), 'fixb'),
       ignoreButton(r, f)));
 }

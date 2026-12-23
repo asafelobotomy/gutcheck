@@ -45,6 +45,7 @@ jobs:
   # GutCheck's uQ Settings page, offscreen with uQ's stub components (tests/uq).
   uq-page:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -53,7 +54,7 @@ jobs:
       - run: QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qmltestrunner -import tests/uq/stub -input tests/uq
 
   appimage:
-    needs: test
+    needs: [test, uq-page]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # The provenance attestation is signed with this job's own identity (a push only: a pull

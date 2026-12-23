@@ -5,6 +5,7 @@
 
 const fs = require('node:fs');
 const { repoKey } = require('./policy');
+const { writeAtomic } = require('./atomic');
 
 const HOURS = [1, 3, 6, 12, 24, 72, 168]; // choices offered in Settings
 const CHECK_EVERY_MS = 5 * 60 * 1000; // how often the app looks whether a scheduled scan is due
@@ -59,7 +60,7 @@ function createSeenStore(file, io = fs) {
     if (prev && carry) for (const k of prev.keys) if (carry(k.slice(0, k.lastIndexOf('|'))) && !keys.includes(k)) keys.push(k);
     all.sets[id] = { ts: Date.now(), keys };
     const ids = Object.keys(all.sets).sort((a, b) => all.sets[b].ts - all.sets[a].ts).slice(0, MAX_SETS);
-    try { io.writeFileSync(file + '.tmp', JSON.stringify({ sets: Object.fromEntries(ids.map((k) => [k, all.sets[k]])) }), { mode: 0o600 }); io.renameSync(file + '.tmp', file); } catch {}
+    try { writeAtomic(file, JSON.stringify({ sets: Object.fromEntries(ids.map((k) => [k, all.sets[k]])) }), { io }); } catch {}
     return { compared: !!prev, fresh };
   }
   // The same comparison without storing anything: reading what is new must not make it old.

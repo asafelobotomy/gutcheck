@@ -397,4 +397,4 @@ async function recheck(p, ctx = {}) {
 }
 
 // Execute a plan produced by plan(). Stops at the first failing step.
-module.exports = { plan, apply, recheck };
+module.exports = { plan, apply, recheck, types: () => Object.keys(ACTIONS) };

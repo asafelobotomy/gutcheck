@@ -9,9 +9,9 @@
 // date are kept: the matched text is dropped before anything is stored. The copy is deleted afterwards.
 
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
 const { git, run } = require('./exec');
+const { privateTmp } = require('./tmp-sweep');
 const { findBin, containing, safePath } = require('./secrets-io');
 
 const TIMEOUT_MS = 5 * 60 * 1000;
@@ -56,7 +56,7 @@ function parseTrufflehog(text) {
 async function scanHistorySecrets(dir, opts = {}) {
   const tool = opts.tool || pickTool(dir, opts.env);
   if (!tool) return null;
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gutcheck-history-'));
+  const tmp = privateTmp('gutcheck-history-'); // also removes a killed run's day-old copy
   try {
     const copy = path.join(tmp, 'repo.git');
     const c = await git(['clone', '--bare', '--quiet', '--', dir, copy], { cwd: dir, timeout: TIMEOUT_MS });

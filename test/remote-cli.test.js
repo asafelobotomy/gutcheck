@@ -137,3 +137,16 @@ test('--help lists the remote command and flags', async () => {
   assert.match(h, /--remote/);
   assert.match(h, /--no-remote/);
 });
+
+test('MCP: a remote repo can be read again after a stored scan was loaded (report cached)', async () => {
+  const s = setup();
+  require('./helpers/env').chooseWorkspace(s.data, s.root);
+  assert.equal((await s.run(['scan'])).code, 0);
+  const e = createEngine({ env: s.env, via: 'mcp', remoteDeps: s.remoteDeps });
+  const cached = await e.report({ cached: true });
+  assert.ok(cached.ok, cached.error);
+  const d = await e.repoDetail({ repo: 'octo/app', rescan: true });
+  assert.ok(d.ok, d.error);
+  assert.equal(d.source, 'remote');
+  assert.equal(d.ageMinutes, 0);
+});

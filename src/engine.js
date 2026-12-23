@@ -7,6 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { createService, AGENT_PLAN_TTL } = require('./service');
 const { createSettingsStore } = require('./settings');
+const { writeAtomic } = require('./atomic');
 const { appendAudit, readAudit } = require('./audit');
 const { expandHome, serial } = require('./util');
 const { createWorkspaceScanner } = require('./workspace-scan');
@@ -27,7 +28,7 @@ const { applyTokens, publicPlan, brief } = require('./engine-apply');
 const DANGER_OFF = 'This is a dangerous action. An agent can run it only when GutCheck\'s MCP server was started with --allow-danger as well as --allow-actions; otherwise ask the user to run it in the GutCheck app or with the gutcheck command.';
 const OFF = 'Actions are turned off: start GutCheck with --allow-actions to plan and apply changes. Everything else works read-only.';
 
-const { dataDir, agentRootRefusal } = require('./paths');
+const { dataDir, agentRootRefusal, agentRootPartial } = require('./paths');
 const { extrasFor } = require('./workspace-roots');
 
 const { ACTION_CATALOG } = require('./action-catalog');
@@ -54,7 +55,7 @@ function createEngine(opts = {}) {
   const trendFile = path.join(dir, 'trend.json');
   const trendStore = {
     read: () => JSON.parse(fs.readFileSync(trendFile, 'utf8')),
-    write: (a) => { fs.writeFileSync(trendFile + '.tmp', JSON.stringify(a), { mode: 0o600 }); fs.renameSync(trendFile + '.tmp', trendFile); },
+    write: (a) => writeAtomic(trendFile, JSON.stringify(a)),
   };
   const auditFile = path.join(dir, 'audit.log');
   const policy = createPolicyStore(dir);
@@ -62,7 +63,7 @@ function createEngine(opts = {}) {
   // Machine-level agent fixes (plugins, MCP servers, skills, stale config) plan and apply through
   // agent-connect.js; their tokens carry an "a:" prefix so apply() can route them.
   let agc = null;
-  const agentsCtl = () => (agc = agc || require('./agent-connect').createAgentConnect({ env, launch: { dataDir: dir }, audit: (e) => appendAudit(auditFile, { ...e, via: opts.via || 'cli' }) }));
+  const agentsCtl = () => (agc = agc || require('./agent-connect').createAgentConnect({ env, launch: { dataDir: dir }, planTtl: opts.via === 'mcp' ? AGENT_PLAN_TTL : undefined, audit: (e) => appendAudit(auditFile, { ...e, via: opts.via || 'cli' }) }));
   const service = createService({
     planTtl: opts.via === 'mcp' ? AGENT_PLAN_TTL : undefined,
     known, settings, audit: (e) => appendAudit(auditFile, { ...e, via: opts.via || 'cli' }),
@@ -74,8 +75,13 @@ function createEngine(opts = {}) {
   });
 
   const remoteCache = (opts.remoteDeps && opts.remoteDeps.cache) || createRemoteCache({ root: path.join(dir, 'remote-cache') });
-  ws = createWorkspaceScanner({ known, service, policy: policy.load, seen, onScanned: (r, results, deep, extraRoots) => { scannedAt = Date.now(); uqStatus.writeStatus(dir, uqStatus.buildStatus(r, results, { deep, extraRoots, rate: require('./github').getRate() })); writeLastScan(dir, r, results); }, remote: { settings: () => store.load().remote, cache: remoteCache, ...(opts.remoteDeps || {}) }, extraRoots: (r) => extrasFor(r, store.load()) });
+  ws = createWorkspaceScanner({ known, service, policy: policy.load, seen, onScanned: (r, results, deep, extraRoots) => { scannedAt = Date.now(); if (partial(r)) return; uqStatus.writeStatus(dir, uqStatus.buildStatus(r, results, { deep, extraRoots, rate: require('./github').getRate() })); writeLastScan(dir, r, results); }, remote: { settings: () => store.load().remote, cache: remoteCache, ...(opts.remoteDeps || {}) }, extraRoots: (r) => extrasFor(r, store.load()) });
   let scannedAt = null; // when the workspace in memory was scanned
+  // An agent may scan one folder inside the workspace. That scan answers the agent, but it is not the
+  // user's last scan: the status file, `report --cached` and uQportal keep the whole workspace.
+  const partial = (r) => via === 'mcp' && agentRootPartial(r, store.load());
+  const PARTIAL = 'This scan covers one folder inside the user\'s workspace, not all of it. gutcheck_overview with rescan: true and no root scans the whole workspace.';
+  const noted = (fn) => async (o) => { const out = await fn(o); return out && out.ok && partial(root()) ? { ...out, note: PARTIAL } : out; };
   let recorded = false; // that scan already stored its findings as the baseline for `new`
   let cachedRoot = null; // the workspace of a stored scan loaded by report --cached
   const root = () => ws.root() || cachedRoot;
@@ -116,7 +122,12 @@ function createEngine(opts = {}) {
     return { error: `No repo "${ref}" in the scanned workspace (${root()}). Known: ${[...known.values()].map((r) => r.name).sort().join(', ')}.` };
   }
 
-  const { repos, findings, localOnly, repoDetail } = engineRead({ known, ensure: (o) => ensure(o), resolve, root, scannedAt: () => scannedAt, refresh: (d) => ws.refresh(d) });
+  // A repo on GitHub (remote:owner/name) can only be read again through the scanner's listing, which a
+  // stored scan (report --cached) does not have: scan the workspace once, then answer from it.
+  const refresh = async (d) => (await ws.refresh(d)) || (cachedRoot && !ws.root() && (await scan({ root: cachedRoot })).ok && known.get(d)) || null;
+  const read = engineRead({ known, ensure: (o) => ensure(o), resolve, root, scannedAt: () => scannedAt, refresh });
+  const { findings, localOnly, repoDetail } = read;
+  const repos = noted(read.repos);
 
   // Repos on GitHub not cloned here: what the last scan included and left out, and the cache size.
   async function remote({ clearCache = false, onProgress } = {}) {
@@ -213,6 +224,7 @@ function createEngine(opts = {}) {
       // decisions (answers: { "<finding id>": { choice: n, values: { message: "..." } } }). Unanswered
       // decisions come back in `decisions` for the agent to ask the user.
       if (it.all) {
+        if (x.repo.error) { errors.push({ ok: false, repoName: x.repo.name, error: `${x.repo.name} could not be scanned (${x.repo.error}), so nothing can be planned for it.` }); continue; }
         const fa = FixAll.plan(x.repo);
         const given = it.answers && typeof it.answers === 'object' ? it.answers : {};
         const answers = fa.decisions.map((d) => {

@@ -53,7 +53,7 @@ test('CI releases on a version bump to main and on v* tags, only after tests and
   assert.match(wf, /branches: \[main\]/);
   assert.match(wf, /tags: \['v\*'\]/);
   assert.match(releaseJob, /needs: appimage/);
-  assert.match(wf, /appimage:\n {4}needs: test/);
+  assert.match(wf, /appimage:\n {4}needs: \[test, uq-page\]/, 'the uQ page test gates the build too');
   assert.match(releaseJob, /github\.ref == 'refs\/heads\/main'/);
   assert.match(releaseJob, /startsWith\(github\.ref, 'refs\/tags\/v'\)/);
   assert.match(releaseJob, /github\.event_name == 'push'/, 'pull requests must never publish');
