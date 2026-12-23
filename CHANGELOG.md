@@ -4,6 +4,8 @@ All notable changes to GutCheck. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+## [0.38.3] - 2026-12-23
+
 Fixes from the audit of 2026-12-23.
 
 ### Security
@@ -648,7 +650,8 @@ All notable changes to GutCheck. The format follows [Keep a Changelog](https://k
 
 - First release: health checks for every git repo in a folder.
 
-[Unreleased]: https://github.com/asafelobotomy/gutcheck/compare/v0.38.2...HEAD
+[Unreleased]: https://github.com/asafelobotomy/gutcheck/compare/v0.38.3...HEAD
+[0.38.3]: https://github.com/asafelobotomy/gutcheck/compare/v0.38.2...v0.38.3
 [0.38.2]: https://github.com/asafelobotomy/gutcheck/compare/v0.38.1...v0.38.2
 [0.38.1]: https://github.com/asafelobotomy/gutcheck/compare/v0.38.0...v0.38.1
 [0.38.0]: https://github.com/asafelobotomy/gutcheck/compare/v0.37.1...v0.38.0
