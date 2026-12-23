@@ -23,10 +23,11 @@ const enc = (s) => encodeURIComponent(String(s));
 const text = (s, n = TEXT_MAX) => String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ').slice(0, n);
 const date = (s) => (typeof s === 'string' && !Number.isNaN(Date.parse(s)) ? s : null);
 
-// One GET (paged with --slurp when `paged`). gh runs in the temp folder so it never reads the repo's.
+// One GET (paged with --slurp when `paged`). gh runs in the home folder, as every other gh call does: never
+// in the repo (gh would run plain git there) and never in the shared temp folder, where anyone can leave a .git.
 async function get(p, { paged = false, jq = null } = {}) {
   const args = ['api', ...(paged ? ['--paginate', '--slurp'] : []), ...(jq ? ['--jq', jq] : []), p];
-  const r = await json('gh', args, { cwd: os.tmpdir(), timeout: COMMAND_TIMEOUT_MS });
+  const r = await json('gh', args, { cwd: os.homedir(), timeout: COMMAND_TIMEOUT_MS });
   github.noteCall('core', paged ? 2 : 1);
   if (!r.ok) return undefined;
   return paged && Array.isArray(r.data) ? r.data.flatMap((page) => (Array.isArray(page) ? page : (page && (page.secrets || page.environments)) || [])) : r.data;

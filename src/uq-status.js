@@ -5,6 +5,7 @@
 // details, file contents or settings values. Written readable by the user only (0600).
 
 const fs = require('node:fs');
+const { writeAtomic } = require('./atomic');
 const path = require('node:path');
 
 const FILE = 'last-status.json';
@@ -15,9 +16,12 @@ const MAX_PRS = 10; // per repo
 const order = { error: 0, warn: 1, info: 2 };
 
 // Findings about secrets and credentials, on this machine or on GitHub (oysterAV's Developer card).
-const SECURITY_CATEGORIES = new Set(['Actions security', 'Security features', 'Secrets']);
+// The categories and id prefixes are the ones the ignore rules protect (ignore-rules.js), so a new
+// security check shows up here too. That file's id list is wider (work only on this machine counts
+// there), so this card keeps its own short one.
+const { SECURITY_CATEGORIES, SECURITY_PREFIXES } = require('./ignore-rules');
 const SECURITY_IDS = new Set(['remote-credentials', 'remote-http']);
-const isSecurity = (f) => SECURITY_CATEGORIES.has(f.category) || SECURITY_IDS.has(f.id) || /^(dependabot|alerts?)-/.test(f.id);
+const isSecurity = (f) => SECURITY_CATEGORIES.has(f.category) || SECURITY_IDS.has(f.id) || SECURITY_PREFIXES.some((p) => String(f.id).startsWith(p)) || /^(dependabot|alerts?)-/.test(f.id);
 
 const count = (fs2, sev) => fs2.filter((f) => f.severity === sev).length;
 const one = (s, max = 200) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, max);
@@ -77,8 +81,7 @@ function writeStatus(dir, status, io = fs) {
   const file = path.join(dir, FILE);
   try {
     io.mkdirSync(dir, { recursive: true, mode: 0o700 });
-    io.writeFileSync(file + '.tmp', JSON.stringify(status), { mode: 0o600 });
-    io.renameSync(file + '.tmp', file);
+    writeAtomic(file, JSON.stringify(status), { io });
     return true;
   } catch { return false; }
 }

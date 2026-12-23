@@ -4,6 +4,32 @@ All notable changes to GutCheck. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+## [0.38.3] - 2026-12-23
+
+Fixes from the audit of 2026-12-23.
+
+### Security
+
+- **A pull request's title can no longer steer the agent that reads a handoff issue.** The issue GutCheck writes for a person or a coding agent copied pull request titles, workflow names and commit subjects into its steps. Anyone who can open a pull request chooses those words. They are now left out, and an "@name" in any step is written "(at)name", so only GutCheck's own last line can mention `@claude`.
+- **An agent's scan of one folder no longer replaces your last scan.** Over MCP an agent may scan a folder inside your workspace. That scan used to overwrite the stored status and scan, so `gutcheck status`, `report --cached` and uQ showed only that folder. It now stays with the agent, and its overview says it covers only part of the workspace.
+- **A damaged settings file turns Read-only mode on.** The lost file may have had it on, so GutCheck no longer guesses "off". Turn it off again in the header.
+- GitHub security reads run `gh` in your home folder like every other `gh` call, not in the shared temp folder.
+
+### Fixed
+
+- **Machine-level fixes planned by an agent wait as long as its other plans.** Turning off a plugin or removing an MCP server expired after 5 minutes over MCP while repo plans lasted 30, so a plan could expire while you were reading it.
+- **`gutcheck actions` and `gutcheck_actions` list every action.** `protect-tags`, `actions-settings`, `git-op-abort` and `maintenance-register` were missing, so `gutcheck fix` could not name them.
+- **The link on the "AUR package is behind" finding opens.** Only GitHub links were allowed out of the app, so its button did nothing.
+- **An agent can read a GitHub-only repo again after `report cached`.** `gutcheck_repo` with `rescan: true` answered "Could not rescan" there; it now scans the workspace once and answers.
+- **Fix all on a repo that could not be scanned says so,** instead of returning an empty plan.
+- **Electron's install script is allowed for the version in the lockfile.** The allow-list still named 45.2.3 after the update to 45.7.0.
+- **Files in GutCheck's data folder are written through a temp file of their own.** The app, the CLI and the MCP server shared one fixed temp name per file and could mix their writes. The app's trend file is now private (0600) like the rest.
+- **Temp folders left by a killed run are cleaned up.** The tool-check folder goes when GutCheck exits, and day-old leftovers (including a private copy of a repo's history) go at the next run.
+- **A branch with `#`, `@` or `+` in its name can be ignored.** Its "no pull request" finding had an id that ignore rules refuse.
+- The status file's security list (oysterAV's Developer card) now includes access findings, workflow findings and committed agent config that runs code.
+- The uQ page test has a time limit and has to pass before the AppImage is built.
+- Wording: `gutcheck_secrets` says its titles are repo and file names, `gutcheck_agent_usage` says the live check needs `--allow-danger` too, and the README lists `gutcheck_local_only`.
+
 ## [0.38.2] - 2026-12-22
 
 ### Fixed
@@ -624,7 +650,8 @@ All notable changes to GutCheck. The format follows [Keep a Changelog](https://k
 
 - First release: health checks for every git repo in a folder.
 
-[Unreleased]: https://github.com/asafelobotomy/gutcheck/compare/v0.38.2...HEAD
+[Unreleased]: https://github.com/asafelobotomy/gutcheck/compare/v0.38.3...HEAD
+[0.38.3]: https://github.com/asafelobotomy/gutcheck/compare/v0.38.2...v0.38.3
 [0.38.2]: https://github.com/asafelobotomy/gutcheck/compare/v0.38.1...v0.38.2
 [0.38.1]: https://github.com/asafelobotomy/gutcheck/compare/v0.38.0...v0.38.1
 [0.38.0]: https://github.com/asafelobotomy/gutcheck/compare/v0.37.1...v0.38.0

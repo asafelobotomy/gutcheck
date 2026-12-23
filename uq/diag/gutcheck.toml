@@ -24,8 +24,8 @@ page = "gutcheck"
 id = "GUTCHECK-003"
 severity = "warn"
 title = "GutCheck's settings file was damaged"
-means = "GutCheck couldn't read its settings and started with the standard ones. Your old file is kept beside it, with .bad at the end of its name."
-fix = "Set your choices again in GutCheck, or repair the .bad file and rename it back."
+means = "GutCheck couldn't read its settings and started with the standard ones, with Read-only mode on so nothing changes until you have looked. Your old file is kept beside it, with .bad at the end of its name."
+fix = "Turn Read-only mode off in GutCheck's header and set your choices again, or repair the .bad file and rename it back."
 page = "gutcheck"
 
 [[code]]

@@ -74,9 +74,13 @@ function branchFindings(branches, gh) {
     out.push({ id: 'gh-merged-branches', category: 'Branches', severity: 'info', title: `${merged.length} merged branch${merged.length === 1 ? '' : 'es'} still on GitHub`, detail: `${names.slice(0, 10).join(', ')}${names.length > 10 ? `, and ${names.length - 10} more` : ''}. Their work is already in ${def}.`, ...(can ? { fix: { type: 'delete-remote', label: 'Delete them on GitHub…', branches: names.slice(0, MAX_DELETE) } } : {}) });
   }
   for (const b of free.filter((x) => !isMerged(x) && x.unique > 0).slice(0, MAX_NO_PR)) {
-    out.push({ id: `gh-branch-no-pr-${b.name}`, category: 'Branches', severity: 'info', title: `Branch ${b.name} has work that is not in ${def} and no pull request`, detail: `${b.unique} commit${b.unique === 1 ? '' : 's'} not in ${def}, last on ${String(b.date || '').slice(0, 10)}. Open a pull request, or delete the branch if the work is not needed.`, ...(can ? { fix: { type: 'pr-create', label: 'Open a PR…', branch: b.name } } : {}) });
+    out.push({ id: `gh-branch-no-pr-${idPart(b.name)}`, category: 'Branches', severity: 'info', title: `Branch ${b.name} has work that is not in ${def} and no pull request`, detail: `${b.unique} commit${b.unique === 1 ? '' : 's'} not in ${def}, last on ${String(b.date || '').slice(0, 10)}. Open a pull request, or delete the branch if the work is not needed.`, ...(can ? { fix: { type: 'pr-create', label: 'Open a PR…', branch: b.name } } : {}) });
   }
   return out;
 }
 
-module.exports = { QUERY, parseBranches, isMerged, longLived, fetchBranches, fetchRemoteData, branchFindings };
+// A branch name inside a finding id: ids are what ignore rules name, and those allow only these
+// characters (policy.js ID_RE), so a branch called "fix#12" or "wip@home" could never be ignored.
+function idPart(name) { return String(name).replace(/[^\w.:/-]/g, '_').slice(0, 100); }
+
+module.exports = { QUERY, idPart, parseBranches, isMerged, longLived, fetchBranches, fetchRemoteData, branchFindings };

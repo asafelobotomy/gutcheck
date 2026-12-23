@@ -77,18 +77,18 @@ test('startup and tray options accept only booleans and write the autostart entr
   assert.equal((await call('background:set', 'junk')).closeToTray, true);
 });
 
-test('settings survive damage: bad JSON is kept aside, non-objects read as empty, writes are atomic', async () => {
+test('settings survive damage: bad JSON is kept aside, damage turns Read-only on, writes are atomic', async () => {
   const { call, userData } = load();
   const file = path.join(userData, 'settings.json');
   fs.writeFileSync(file, '{"readOnly": tr');
-  assert.deepEqual(await call('settings:get'), {});
+  assert.deepEqual(await call('settings:get'), { readOnly: true }, 'the lost file may have had Read-only on, so it is on');
   assert.equal(fs.readFileSync(file + '.bad', 'utf8'), '{"readOnly": tr', 'the damaged file is kept for recovery');
   fs.writeFileSync(file, 'null');
-  assert.deepEqual(await call('settings:get'), {});
+  assert.deepEqual(await call('settings:get'), { readOnly: true });
   await call('settings:set', { readOnly: true });
   await call('background:set', { closeToTray: true });
   assert.deepEqual(await call('settings:get'), { readOnly: true, closeToTray: true }, 'separate handlers never clobber each other');
-  assert.equal(fs.existsSync(file + '.tmp'), false);
+  assert.deepEqual(fs.readdirSync(userData).filter((n) => n.endsWith('.tmp')), []);
 });
 
 test('a missing request argument fails safely instead of throwing', async () => {
@@ -103,8 +103,11 @@ test('open:url allows only github.com https links; open:folder only scanned repo
   await call('open:url', 'https://github.com.evil.example/x');
   await call('open:url', 'file:///etc/passwd');
   await call('open:url', 'http://github.com/me/x');
+  await call('open:url', 'https://aur.archlinux.org/packages/gutcheck-bin'); // the aur-behind finding's link
+  await call('open:url', 'https://aur.archlinux.org/login');
+  await call('open:url', 'https://aur.archlinux.org.evil.example/packages/x');
   await call('open:folder', '/etc');
-  assert.deepEqual(opened, [['url', 'https://github.com/me/x']]);
+  assert.deepEqual(opened, [['url', 'https://github.com/me/x'], ['url', 'https://aur.archlinux.org/packages/gutcheck-bin']]);
 });
 
 test('requests with bad input fail safely', async () => {

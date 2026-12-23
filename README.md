@@ -206,7 +206,7 @@ gutcheck secrets --verify                 # are the items still in the vault?
 gutcheck secrets --skip <path> <reason>   # a throwaway key, say
 ```
 
-Over MCP, `gutcheck_secrets` is read-only (titles, status and kind, never contents or paths), and backups are refused there: run them from the app or the CLI.
+Over MCP, `gutcheck_secrets` is read-only (repo and file names, status and kind, never contents or full paths), and backups are refused there: run them from the app or the CLI.
 
 **Restoring** (write the output to the original path, then `chmod 600`):
 
@@ -264,6 +264,7 @@ From a source checkout, use `node /path/to/gutcheck/src/cli.js mcp` as the comma
 | `gutcheck_overview` | Scan a folder (or reuse the last scan) and list repos worst first, with grade, score, error and warning counts and git state. Scans on first use; sends progress per repo. Says how old the scan is (`ageMinutes`); `rescan: true` replaces it. |
 | `gutcheck_findings` | Every finding, filtered by repo, finding id (`pr-stale-*` for a family), minimum severity, category or `fixable`, each with its automatic fix if it has one; `offset` reads on |
 | `gutcheck_repo` | One repo in full: branches, PRs, failed CI runs, findings. `rescan: true` reads just that repo again first |
+| `gutcheck_local_only` | Repos holding work that is on no remote (unpushed branches, stashes, uncommitted changes): names and counts only |
 | `gutcheck_report` | The "Copy for LLM" fix plan in Markdown, for one repo or the workspace |
 | `gutcheck_clutter`, `gutcheck_quality` | The clutter and code-quality scans |
 | `gutcheck_tests` | The test review: missing, skipped and assertion-free tests, CI gaps, coverage and mutation results, and what can be run |

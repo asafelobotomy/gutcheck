@@ -13,7 +13,7 @@ const { run } = require('./exec');
 const { staleCopies, isOutdated, registeredVersion } = require('./app-version');
 
 const NAME = 'gutcheck';
-const PLAN_TTL = 5 * 60 * 1000;
+const PLAN_TTL = 5 * 60 * 1000; // opts.planTtl replaces it: an agent's plans wait for the user's OK (service.js)
 
 // How to start GutCheck's MCP server from outside: the AppImage, the installed app, or (from a
 // source checkout) Electron with the app folder. `entry` is the app's own launch info.
@@ -130,6 +130,7 @@ function createAgentConnect(opts = {}) {
   const env = opts.env || process.env;
   const runner = opts.runner || run;
   const audit = opts.audit || (() => {});
+  const ttl = opts.planTtl || PLAN_TTL;
   const plans = new Map();
   const list = () => clients(home, platform, env);
   const { appData } = dirs(home, platform, env);
@@ -167,7 +168,7 @@ function createAgentConnect(opts = {}) {
       { kind: 'mkdir', dir: cmd.unpack.dir },
       { kind: 'cmd', argv: [cmd.unpack.appimage, '--appimage-extract'], cwd: cmd.unpack.dir, label: `unpack GutCheck once into ${cmd.unpack.dir} (agents cannot mount AppImages: NoNewPrivs blocks FUSE)` },
     ] : [];
-    // Older unpacked copies (about 275 MB each) that no other agent still runs go to the trash.
+    // Older unpacked copies (about 400 MB each) that no other agent still runs go to the trash.
     if (!remove && cmd.unpack) {
       const inUse = list().filter((o) => o.id !== c.id).map((o) => { try { const e = registered(o, home, env); return e && e.command; } catch { return null; } });
       const launch = opts.launch || {};
@@ -193,7 +194,7 @@ function createAgentConnect(opts = {}) {
       p = { title: `${remove ? 'Remove GutCheck from' : 'Add GutCheck to'} ${c.name}`, steps, display: [...unpack.filter((x) => x.label).map((x) => x.label), `${r.missing ? 'create' : 'update'} ${c.file}${r.missing ? '' : ` (backup: ${path.basename(c.file)}.gutcheck.bak)`}`], preview: remove ? null : JSON.stringify({ [c.key]: { [NAME]: c.entry(cmd) } }, null, 2), note: c.restart ? `Restart ${c.name} to pick it up.` : null };
     }
     const token = crypto.randomBytes(16).toString('hex');
-    plans.set(token, { ...p, client: c, expires: Date.now() + PLAN_TTL });
+    plans.set(token, { ...p, client: c, expires: Date.now() + ttl });
     for (const [t, v] of plans) if (v.expires < Date.now()) plans.delete(t);
     return { ok: true, token, title: p.title, display: p.display, preview: p.preview || null, note: p.note || null, allowActions: !!allowActions };
   }
@@ -208,7 +209,7 @@ function createAgentConnect(opts = {}) {
     const content = JSON.stringify({ ...r.data, cleanupPeriodDays: days }, null, 2) + '\n';
     const p = { title: `Keep Claude Code session history for ${days} days`, steps: [{ kind: 'json', file, content, backup: !r.missing, expect: fileSha(file) }], display: [`${r.missing ? 'create' : 'update'} ${file}: "cleanupPeriodDays": ${days}${r.data.cleanupPeriodDays != null ? ` (was ${r.data.cleanupPeriodDays})` : ' (default was 30)'}`], note: 'Claude Code removes older sessions the next time it starts. Sessions older than this can no longer be resumed.', client: { name: 'Claude Code', file } };
     const token = crypto.randomBytes(16).toString('hex');
-    plans.set(token, { ...p, expires: Date.now() + PLAN_TTL });
+    plans.set(token, { ...p, expires: Date.now() + ttl });
     return { ok: true, token, title: p.title, display: p.display, preview: null, note: p.note, allowActions: false };
   }
 
@@ -218,7 +219,7 @@ function createAgentConnect(opts = {}) {
     const p = planMachineFix(fix, { home, dataDir: (opts.launch && opts.launch.dataDir) || require('./paths').dataDir(env), bin: claudeBin(env, home, platform), repos, now: Date.now() });
     if (p.error) return { ok: false, error: p.error };
     const token = crypto.randomBytes(16).toString('hex');
-    plans.set(token, { ...p, client: { name: 'Agent setup', file: null }, expires: Date.now() + PLAN_TTL });
+    plans.set(token, { ...p, client: { name: 'Agent setup', file: null }, expires: Date.now() + ttl });
     return { ok: true, token, title: p.title, display: p.display, preview: null, note: p.note || null, risk: p.risk };
   }
 

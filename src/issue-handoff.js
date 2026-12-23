@@ -29,6 +29,17 @@ const EXPLOITABLE = /^(?:wf-injection|wf-pr-target|wf-env-write|wf-bot-actor|wf-
 const PRIVATE_ID = new Set(['alerts', 'code-alerts-open', 'deploy-keys-unused', 'deploy-key-write', 'repo-access', 'invites-pending']);
 const isSensitive = (id) => EXPLOITABLE.test(id) || PRIVATE_ID.has(id);
 
+// Findings whose text other people wrote (a pull request's title, a workflow's name, a run's commit
+// subject). Anyone who can open a PR picks those words and a coding agent reads the issue, so their
+// detail is dropped and their title loses its markup. In every step an "@name" (a branch can be
+// called that too) is written "(at)name", so nothing but GutCheck's own last line mentions anyone.
+const THIRD_PARTY = /^(?:pr-|ci-failed-)/;
+const noMention = (v) => (typeof v === 'string' ? v.replace(/(^|[^\w])@(?=[\w-])/g, '$1(at)') : v);
+function tame(s) {
+  const o = { ...s, title: noMention(s.title), detail: noMention(s.detail), why: noMention(s.why), note: noMention(s.note) };
+  return THIRD_PARTY.test(s.id) ? { ...o, detail: '', title: String(o.title || '').replace(/[`<>[\]]/g, '') } : o;
+}
+
 const canFixHere = (f, remote) => !!(f.fix && f.fix.type) && (!remote || API_ACTIONS.has(f.fix.type));
 
 // r: a scan result. -> { steps (report steps), left: { local, fixable, sensitive } (counts) }
@@ -47,7 +58,8 @@ function pickSteps(r) {
     .filter((s) => {
       if (isPublic && isSensitive(s.id)) { left.sensitive++; return false; }
       return true;
-    });
+    })
+    .map(tame);
   return { steps, left };
 }
 
