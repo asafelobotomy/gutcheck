@@ -1,7 +1,7 @@
 {
   "name": "gutcheck",
   "productName": "GutCheck",
-  "version": "0.38.3",
+  "version": "0.38.4",
   "description": "Workspace-wide GitHub health dashboard built on the gh CLI",
   "main": "src/entry.js",
   "bin": {
@@ -21,7 +21,7 @@
     "screenshots": "electron scripts/demo/screenshots.js --no-sandbox"
   },
   "devDependencies": {
-    "electron": "^45.7.0",
+    "electron": "^45.8.2",
     "electron-builder": "^26.18.1",
     "jsdom": "^31.3.0"
   },
