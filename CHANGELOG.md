@@ -4,6 +4,12 @@ All notable changes to GutCheck. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+## [0.38.4] - 2026-12-26
+
+### Changed
+
+- Electron 45.8.2 (was 45.7.0).
+
 ## [0.38.3] - 2026-12-23
 
 Fixes from the audit of 2026-12-23.
@@ -650,7 +656,8 @@ All notable changes to GutCheck. The format follows [Keep a Changelog](https://k
 
 - First release: health checks for every git repo in a folder.
 
-[Unreleased]: https://github.com/asafelobotomy/gutcheck/compare/v0.38.3...HEAD
+[Unreleased]: https://github.com/asafelobotomy/gutcheck/compare/v0.38.4...HEAD
+[0.38.4]: https://github.com/asafelobotomy/gutcheck/compare/v0.38.3...v0.38.4
 [0.38.3]: https://github.com/asafelobotomy/gutcheck/compare/v0.38.2...v0.38.3
 [0.38.2]: https://github.com/asafelobotomy/gutcheck/compare/v0.38.1...v0.38.2
 [0.38.1]: https://github.com/asafelobotomy/gutcheck/compare/v0.38.0...v0.38.1
