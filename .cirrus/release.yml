@@ -1,0 +1,76 @@
+# The release, for a CirrusUX server that keeps this repository (CirrusUX docs/BUILDS.md).
+# Written from .github/workflows/build.yml. A tag v* builds it; when it passes, the server
+# publishes what it kept as a GitHub release of the tag, with its own token, so no step here
+# holds one. It needs Copies to GitHub turned on for this repository, and BUILD_ROOT=yes.
+#
+# To check before relying on it:
+#  - appimage: made a GitHub attestation; here the build's signed record goes out with the release instead
+#  - appimage: the step "Tag must match package.json" had `if: startsWith(github.ref, 'refs/tags/v')`; it now always runs
+#  - release: downloaded an artifact into `dist`; here the files are where the earlier step left them
+#  - the release's notes came from dist/RELEASE_NOTES.md; if the build keeps that file, name it under release: notes:
+#  - release: the commands that made the release with `gh` are gone, since the server publishes what is kept; anything else they did (a tag, a pull request, release notes) is gone with them
+#  - release: nothing was left of this step, so it is gone
+tags:
+  - v*
+timeout: 55m
+cache: true
+git: true
+artifacts:
+  - dist
+release:
+  title: "GutCheck {tag}"
+  files:
+    - dist
+steps:
+  - name: test
+    image: node:22-trixie
+    root: true
+    env:
+      npm_config_cache: /cache/npm
+    commands:
+      - npm ci
+      - npm run check:uq-native
+      - npm test
+      - npm audit
+      - |
+        # Opens fast, rests, quits
+        apt-get update -q && apt-get install -y -q xvfb dbus libgtk-3-0t64 libnss3 libasound2t64
+        npx install-electron  # npm ci no longer downloads it
+        python3 scripts/check-uq-speed.py --settle 10 -- node_modules/electron/dist/electron --no-sandbox .
+  - name: uq-page
+    image: ubuntu:24.04
+    root: true
+    commands:
+      - |
+        apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates
+      - |
+        apt-get update -q && apt-get install -y -q qt6-declarative-dev-tools qml6-module-qttest qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtquick-templates qml6-module-qtquick-window qml6-module-qtqml-workerscript
+      - QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qmltestrunner -import tests/uq/stub -input tests/uq
+  - name: appimage
+    image: node:22-trixie
+    env:
+      npm_config_cache: /cache/npm
+    commands:
+      - echo "version=$(node -p "require('./package.json').version")" >> /workspace/.cirrus-out
+      - |
+        # Tag must match package.json
+        (
+        export VERSION="$(grep -m1 ^version= /workspace/.cirrus-out | cut -d= -f2-)"
+        if [ "$CIRRUS_REF" != "v$VERSION" ]; then
+          echo "::error::Tag $CIRRUS_REF does not match package.json version $VERSION"
+          exit 1
+        fi
+        )
+      - npm ci
+      - npx electron-builder --linux AppImage --publish never
+      - |
+        # Checksum
+        (
+        cd dist && sha256sum *.AppImage > SHA256SUMS.txt
+        )
+      - |
+        # Release notes
+        (
+        export VERSION="$(grep -m1 ^version= /workspace/.cirrus-out | cut -d= -f2-)"
+        node scripts/version.js notes "$VERSION" > dist/RELEASE_NOTES.md
+        )
