@@ -26,7 +26,10 @@ esac
     assert.deepEqual(ok, [{ name: 't', include: ['refs/tags/v*'], exclude: [], types: ['deletion', 'non_fast_forward'] }]);
     assert.match(fs.readFileSync(log, 'utf8'), /targets=tag&includes_parents=true/);
     assert.equal(await gh.fetchTagRulesets({ owner: 'o', name: 'denied' }, { force: true }), null);
-    assert.deepEqual(await gh.fetchActionsSettings({ owner: 'o', name: 'ok' }, { force: true }), { enabled: true, shaPinningRequired: false, defaultPermissions: 'write', canApprovePrs: true });
+    assert.deepEqual(await gh.fetchActionsSettings({ owner: 'o', name: 'ok' }, { force: true }), { enabled: true, allowedActions: 'all', shaPinningRequired: false, defaultPermissions: 'write', canApprovePrs: true });
+    fs.writeFileSync(log, '');
+    assert.deepEqual(await gh.fetchActionsSettings({ owner: 'o', name: 'ok' }, { force: true, switchOnly: true }), { enabled: true, allowedActions: 'all', shaPinningRequired: false, defaultPermissions: null, canApprovePrs: null });
+    assert.equal(fs.readFileSync(log, 'utf8').trim().split('\n').length, 1, 'one call for a repo without workflows');
     assert.equal(await gh.fetchActionsSettings({ owner: 'o', name: 'denied' }, { force: true }), null);
   } finally {
     process.env.PATH = saved;

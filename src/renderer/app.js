@@ -108,7 +108,7 @@ const REPO_FILTERS = {
   dirty: ['Changes', (r) => (r.git?.dirty || 0) + (r.git?.ahead || 0) > 0],
 };
 state.rfilter = 'all'; state.grade = null;
-const NAV = { drift: 'baseline', dashboard: 'dashboard', overview: 'overview', quality: 'quality', tests: 'tests', secrets: 'secrets', clutter: 'clutter', history: 'history', github: 'github' };
+const NAV = { drift: 'baseline', dashboard: 'dashboard', overview: 'overview', quality: 'quality', tests: 'tests', secrets: 'secrets', clutter: 'clutter', history: 'history', github: 'github', actions: 'actions' };
 
 function gradeBar(rs) {
   const bar = $('gradebar');
@@ -208,7 +208,8 @@ async function runActions(items, { ask = true, lead = [], hold = null } = {}) {
       items = [{ repo: items[0].repo, action: { ...a, ...vals } }];
     }
   }
-  const plans = await window.api.planActions(items.map((i) => ({ dir: i.repo.path, action: stripUi(i.action) })));
+  const plans = [];
+  for (let i = 0; i < items.length; i += 200) plans.push(...await window.api.planActions(items.slice(i, i + 200).map((x) => ({ dir: x.repo.path, action: stripUi(x.action) })))); // the most one call takes
   const bad = plans.filter((p) => !p.ok);
   const good = plans.filter((p) => p.ok);
   if (bad.length && !good.length) return toast(bad.map((p) => (p.repoName ? p.repoName + ': ' : '') + p.error).join('\n'), bad.every((p) => p.nothing) ? '' : 'bad');
@@ -275,6 +276,7 @@ function renderMain() {
   else if (state.view === 'drift') renderDriftView();
   else if (state.view === 'overview') renderOverview();
   else if (state.view === 'github') GitHubView.render();
+  else if (state.view === 'actions') ActionsView.render();
   else renderDashboard();
 }
 

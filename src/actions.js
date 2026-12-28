@@ -324,7 +324,7 @@ const ACTIONS = {
 };
 
 // GitHub-side actions live in actions-github.js, built with this file's step builders.
-const GH = require('./actions-github')({ fail, gh, needRemote, defaultBranch, localBranch, cleanText, readGit, readGh: (ctx, args) => ctx.run('gh', args, { cwd: os.homedir() }) });
+const GH = require('./actions-github')({ fail, nothing, gh, needRemote, defaultBranch, localBranch, cleanText, readGit, readGh: (ctx, args) => ctx.run('gh', args, { cwd: os.homedir() }) });
 Object.assign(ACTIONS, GH.actions);
 Object.assign(ACTIONS, require('./actions-gitstate')({ fail, nothing, git, readGit }));
 // File edits as a draft pull request (workflows, Dependabot, changelog): actions-edit.js.

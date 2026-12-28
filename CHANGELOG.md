@@ -4,6 +4,14 @@ All notable changes to GutCheck. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Added
+
+- **Turn GitHub Actions off or on, for one repo or all of them.** The new GitHub Actions view lists every repo you administer with its state: switch one with its button, or tick several (or all) and switch them together. Each repo's Settings tab has the same switch, and so do the CLI (`gutcheck fix <repo> actions-settings setting=off`, `fix --all` for every repo) and MCP. As with every change, you see the exact commands first.
+
+### Changed
+
+- A failed run no longer offers "Re-run failed jobs" while GitHub Actions is off in that repo, and the repo page says "Actions off" instead of its CI state.
+
 ## [0.38.4] - 2026-12-26
 
 ### Changed

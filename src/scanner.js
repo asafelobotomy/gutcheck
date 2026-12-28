@@ -266,10 +266,10 @@ async function finish(local, ghRes, opts) {
       if (local.hasWorkflows && !remote.remote.archived) remote.ci = await gh.fetchFailedRuns(ref, remote.remote.defaultBranch, dir, { force: opts.force });
       if (remote.remote.viewerPermission === 'ADMIN' && !remote.remote.archived) remote.security = await gh.fetchSecurity(ref, { force: opts.force });
       if (remote.remote.viewerPermission === 'ADMIN' && !remote.remote.archived) {
-        // Only repos with release-style tags need the tag-ruleset read; only repos with workflows need the Actions settings.
+        // Only repos with release-style tags need the tag-ruleset read; a repo without workflows only needs to know whether Actions is on.
         const rel = local.release || {};
         if (rel.vTags > 0 || rel.latest || remote.remote.latestRelease) remote.tagRulesets = await gh.fetchTagRulesets(ref, { force: opts.force });
-        if (local.hasWorkflows) remote.actionsSettings = await gh.fetchActionsSettings(ref, { force: opts.force });
+        remote.actionsSettings = await gh.fetchActionsSettings(ref, { force: opts.force, switchOnly: !local.hasWorkflows });
       }
       // Open security alerts, Actions secrets, access, immutable releases, required checks, CODEOWNERS, forks.
       if (!(opts.worktreeOf && opts.worktreeOf.get(dir))) await enrichSecurity(ref, remote, local, { force: opts.force });
