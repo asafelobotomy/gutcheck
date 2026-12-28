@@ -31,6 +31,7 @@ function checkCI(s) {
     out.push({ id: 'ci-none', category: 'CI', severity: 'info', title: 'No GitHub Actions workflows', detail: 'Add a workflow in .github/workflows to run tests on every push.', fix: s.deps && s.deps.npmLock ? { type: 'add-file', label: 'Add Node CI workflow', template: 'ci-node' } : undefined });
     return out;
   }
+  const actionsOff = !!s.actionsSettings && s.actionsSettings.enabled === false; // GitHub refuses a re-run then
   for (const r of s.ci.failed) {
     const broken = (r.streak || 1) >= BROKEN_RUN_STREAK;
     out.push({
@@ -43,7 +44,7 @@ function checkCI(s) {
       detail: `${r.displayTitle} (${daysAgo(r.createdAt)}d ago)${r.newerPending ? '. A newer run is queued or running: check it before fixing anything' : ''}${broken ? `. It has failed ${r.streak} runs in a row, so re-running will not fix it: read the log` : ''}${r.workflowName === 'Dependabot Updates' ? '. Dependabot could not make this update; its log says why (often a version conflict). It retries on its schedule.' : ''}`,
       url: r.url,
       // Dependabot's own runs are dynamic: GitHub cannot re-run them (gh run rerun fails). They retry on schedule.
-      fix: r.workflowName === 'Dependabot Updates' || broken ? undefined : { type: 'run-rerun', label: 'Re-run failed jobs', runId: r.databaseId, failedOnly: true },
+      fix: r.workflowName === 'Dependabot Updates' || broken || actionsOff ? undefined : { type: 'run-rerun', label: 'Re-run failed jobs', runId: r.databaseId, failedOnly: true },
     });
   }
   return out;

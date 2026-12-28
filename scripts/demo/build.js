@@ -82,6 +82,7 @@ function ghData(name, spec, local) {
     prs: [...(g.prs || []).map(pr), ...bots],
     ci: { failed: g.failed ? [{ databaseId: 900000 + name.length, workflowName: 'CI', headBranch: 'main', displayTitle: 'Fix the parser', createdAt: ago(1), url: `https://github.com/example/${name}/actions/runs/1` }] : [], error: null },
     protection: name === 'weather-cli',
+    actionsSettings: { enabled: name !== 'garden-planner', allowedActions: 'all', shaPinningRequired: null, defaultPermissions: 'read', canApprovePrs: false },
     alerts: Array.from({ length: g.alerts || 0 }, (_, i) => ({ severity: ['high', 'moderate', 'low'][i % 3], pkg: ['cookie', 'path-to-regexp', 'braces'][i % 3], manifest: 'package-lock.json', ecosystem: 'npm', patched: '1.0.1' })),
     security: { secretScanning: g.private ? null : name === 'weather-cli' ? 'enabled' : 'disabled', pushProtection: 'enabled', securityUpdates: 'enabled', codeScanning: 'configured', privateReporting: true },
   };

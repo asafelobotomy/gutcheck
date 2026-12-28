@@ -8,7 +8,7 @@ const MAX_DELETE = 30;
 // A branch name in an API path: each segment URL-encoded ("fix#1" -> "fix%231"), slashes kept.
 const enc = (b) => b.split('/').map(encodeURIComponent).join('/');
 
-module.exports = ({ fail, gh, needRemote, defaultBranch, localBranch, cleanText, readGh, readGit }) => {
+module.exports = ({ fail, nothing, gh, needRemote, defaultBranch, localBranch, cleanText, readGh, readGit }) => {
   // Branches of a repo that is not cloned here come from GitHub (remote-branches.js), not from git.
   const ghBranch = (r, name) => {
     if (!Array.isArray(r.ghBranches)) fail('GutCheck could not read this repository\'s branches from GitHub. Rescan and try again.');
@@ -43,6 +43,25 @@ module.exports = ({ fail, gh, needRemote, defaultBranch, localBranch, cleanText,
       steps: list.flatMap((b) => deleteSteps(r, slug, b)),
       warnings: [list.map((b) => b.name).join(', '), ...(work.length ? [`Not merged into ${def}: ${work.map((b) => `${b.name} (${b.unique ?? '?'} commits)`).join(', ')}. Their commits are lost unless they exist elsewhere.`] : [])],
       undo: list.map((b) => restore(slug, b)).join('\n'),
+    };
+  }
+
+  // GitHub Actions itself, off or on for the whole repository. Turning it off sends only `enabled`; the
+  // undo puts back the limits the scan saw, because GitHub does not document whether it keeps them.
+  function switchActions(r, slug, a, on) {
+    if (a.enabled === on) nothing(`GitHub Actions is already ${on ? 'on' : 'off'}.`);
+    const api = `repos/${slug}/actions/permissions`;
+    const body = JSON.stringify({ enabled: on });
+    const limits = `${a.allowedActions ? ` -f allowed_actions=${a.allowedActions}` : ''}${typeof a.shaPinningRequired === 'boolean' ? ` -F sha_pinning_required=${a.shaPinningRequired}` : ''}`;
+    return {
+      risk: 'caution', title: on ? 'Turn on GitHub Actions' : 'Turn off GitHub Actions',
+      steps: [gh(['api', '-X', 'PUT', api, '-H', 'Accept: application/vnd.github+json', '--input', '-'], r.path, body)],
+      warnings: [...(on
+        ? ['Workflows start running again on their usual triggers, schedules included.', 'If this repository limited which actions may run, or required pinned actions, check that under Settings > Actions > General afterwards.']
+        : ['No workflow runs while it is off: tests, releases, deployments and scheduled jobs all stop. The workflow files stay as they are.', 'Pull requests that require a check from Actions cannot be merged until it is on again.']),
+      'An organization policy can block this change; GitHub then answers 409.'],
+      undo: `gh api -X PUT ${api} -F enabled=${!on}${on ? '' : limits}`,
+      body,
     };
   }
 
@@ -209,6 +228,7 @@ module.exports = ({ fail, gh, needRemote, defaultBranch, localBranch, cleanText,
       if (r.remote.archived) fail('Repository is archived.');
       if (r.remote.viewerPermission !== 'ADMIN') fail('Admin permission is required to change Actions settings.');
       const a = r.actionsSettings || {};
+      if (p.setting === 'off' || p.setting === 'on') return switchActions(r, slug, a, p.setting === 'on');
       let body; let title; let warnings; let undo;
       if (p.setting === 'read-token') {
         if (a.defaultPermissions === 'read') fail('The default token is already read-only.');

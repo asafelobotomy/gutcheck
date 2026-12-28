@@ -77,13 +77,14 @@ Each is a normal change: the review shows the exact `gh repo clone` or `gh repo 
 The app is built to show state rather than describe it, keep lists short, and let you act on one thing or many.
 
 - **Header**: the workspace folder, **Scan** (tick **Deep scan** for the slower checks), whether `gh` is signed in, a small gauge of the GitHub API quota left, the **Read-only** switch and Settings. Under it, the workspace totals: repos, average health, errors, warnings, open PRs and failing CI.
-- **Sidebar**: the Dashboard, Workspace overview, Baseline, the deeper scans (Code quality, Tests, Secrets, Clutter & tidy-up), From GitHub and History, with counts where there is something to see. Below them is the repo list: a grade bar (click a grade to show only those repos), quick filters (errors, PRs, uncommitted or unpushed work), a text filter and sort, and a severity strip on every repo.
+- **Sidebar**: the Dashboard, Workspace overview, Baseline, the deeper scans (Code quality, Tests, Secrets, Clutter & tidy-up), From GitHub, GitHub Actions and History, with counts where there is something to see. Below them is the repo list: a grade bar (click a grade to show only those repos), quick filters (errors, PRs, uncommitted or unpushed work), a text filter and sort, and a severity strip on every repo.
 - **A repo page** opens with a score ring (its grade and score out of 100), a severity strip, and its live git state: branch, uncommitted changes, commits to push or pull, open PRs and CI. Then **Fix all issues** and icon buttons to rescan, fetch and prune, open the folder, open it on GitHub and copy the report for an LLM. The rest is split into tabs, each with its count:
   - **Issues**, folded by category and filtered by severity. Each has its own fix and an ignore button.
   - **Pull requests**, to merge, close or mark ready, one at a time or together.
   - **Branches**, filtered to merged, stale, local only or remote only, with switch, merge and delete on each, plus new branch, pull, push and a rescue copy.
   - **Settings**: each protection and security feature shown as on, off or unknown, with the button that changes it.
   - **Files**: the project files it is missing, to add one by one or together.
+- **GitHub Actions** lists every repo you administer with Actions on or off. Switch one with its button, or tick several (the box at the top ticks all) and turn them off or on together. The same switch is on each repo's Settings tab.
 - **Bulk actions**: tick issues, pull requests, branches, files, secrets or your own GitHub repos, and a bar appears with what can be done to all of them at once (fix, ignore, merge, close, delete, add, clone). The tick box at the top selects everything shown.
 - **Icons**: repeated buttons and states (refresh, folder, GitHub, copy, ignore, open, switch, merge, delete, and the branch, clutter and secret badges) are icons. Hover one for a tooltip naming what it acts on; screen readers get the words.
 - **Read-only**: with the switch on, a band under the header says so and every change button is greyed out.
@@ -109,7 +110,7 @@ Everything is done from the repo page, one item at a time or by ticking several 
 | Branches | create, switch, merge (fast-forward only or merge commit), delete merged, delete (force needs confirmation), delete on GitHub, push, pull, fetch & prune |
 | Commits | commit all changes (with a preview of the files) |
 | Pull requests | open, merge (squash / merge / rebase, optionally delete the branch), close, mark ready |
-| CI | re-run failed jobs |
+| CI | re-run failed jobs, turn GitHub Actions off or on for a repo |
 | Protection and security | protect the default branch (Minimal: no force-push or deletion; Basic: also PRs required; Strict: also an approval, admins included), remove protection, enable Dependabot alerts, security updates, secret scanning, push protection, CodeQL default setup, private vulnerability reporting, immutable releases |
 | Repo settings | edit description, auto-delete merged branches, sync a fork with its upstream, archive |
 | Clutter | move detected clutter to the trash (regenerable caches are deleted), append known-safe rules to `.gitignore` |
@@ -292,6 +293,7 @@ gutcheck fix my-repo git-dirty message="Save work"         # preview the exact c
 gutcheck fix my-repo git-dirty message="Save work" --yes   # run them
 gutcheck fix my-repo all                 # every fix for the repo, in run order, and the choices left to you
 gutcheck fix --all no-auto-delete        # the same fix in every repo with that finding; skipped ones say why
+gutcheck fix --all actions-settings setting=off   # turn GitHub Actions off in every repo you administer (setting=on: back on)
 gutcheck report my-repo --cached --agent # the fix plan from the last scan, with a brief for a coding agent
 gutcheck agents update --yes             # re-register agents that still run an older GutCheck
 gutcheck agents usage                    # skills, plugins and MCP servers nobody used (reads only tool names)

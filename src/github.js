@@ -351,27 +351,30 @@ async function fetchTagRulesets(ref, opts = {}) {
   return val;
 }
 
-// Repo-level GitHub Actions settings. Either call failing (403/404, org policy) leaves its fields null.
+// Repo-level GitHub Actions settings. opts.switchOnly (a repo with no workflows): one call, only whether
+// Actions is on and what may run. Either call failing (403/404, org policy) leaves its fields null.
 const actCache = new Map();
 async function fetchActionsSettings(ref, opts = {}) {
   const key = `${ref.owner}/${ref.name}`;
-  const hit = actCache.get(key);
+  const cacheKey = opts.switchOnly ? `${key}|switch` : key;
+  const hit = actCache.get(cacheKey);
   if (!opts.force && hit && Date.now() - hit.at < TTL_MS) return hit.val;
   if (rate.core && rate.core.remaining < MIN_CORE) return null;
   const [perm, wf] = await Promise.all([
     json('gh', ['api', `repos/${key}/actions/permissions`], { timeout: COMMAND_TIMEOUT_MS }),
-    json('gh', ['api', `repos/${key}/actions/permissions/workflow`], { timeout: COMMAND_TIMEOUT_MS }),
+    opts.switchOnly ? { ok: false } : json('gh', ['api', `repos/${key}/actions/permissions/workflow`], { timeout: COMMAND_TIMEOUT_MS }),
   ]);
-  noteCall('core', 2);
+  noteCall('core', opts.switchOnly ? 1 : 2);
   const p = perm.ok && perm.data ? perm.data : {};
   const w = wf.ok && wf.data ? wf.data : {};
   const val = perm.ok || wf.ok ? {
     enabled: typeof p.enabled === 'boolean' ? p.enabled : null,
+    allowedActions: ['all', 'local_only', 'selected'].includes(p.allowed_actions) ? p.allowed_actions : null,
     shaPinningRequired: typeof p.sha_pinning_required === 'boolean' ? p.sha_pinning_required : null,
     defaultPermissions: w.default_workflow_permissions || null,
     canApprovePrs: typeof w.can_approve_pull_request_reviews === 'boolean' ? w.can_approve_pull_request_reviews : null,
   } : null;
-  actCache.set(key, { at: Date.now(), val });
+  actCache.set(cacheKey, { at: Date.now(), val });
   return val;
 }
 
