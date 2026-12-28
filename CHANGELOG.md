@@ -6,7 +6,8 @@ All notable changes to GutCheck. The format follows [Keep a Changelog](https://k
 
 ### Added
 
-- **Turn GitHub Actions off or on, for one repo or all of them.** The new GitHub Actions view lists every repo you administer with its state: switch one with its button, or tick several (or all) and switch them together. Each repo's Settings tab has the same switch, and so do the CLI (`gutcheck fix <repo> actions-settings setting=off`, `fix --all` for every repo) and MCP. As with every change, you see the exact commands first.
+- **GitHub charges: everything GitHub can bill you for, and how to turn each one off.** The new view has a tab per product with a switch for one repo, several or all of them: GitHub Actions, Git LFS, and, in repositories an organization owns, Code Quality, Secret Protection and Code Security. Packages, Codespaces, Copilot, plans, Marketplace apps and sponsorships have no such switch, so the "On your account" tab says what each one charges for, how to stop it, and opens the right page on GitHub.
+- The same switches are on each repo's Settings tab, in the CLI (`gutcheck fix <repo> actions-settings setting=off`, `gutcheck fix <repo> charge-switch product=lfs setting=off`, `fix --all` for every repo) and in MCP. As with every change, you see the exact commands first.
 
 ### Changed
 

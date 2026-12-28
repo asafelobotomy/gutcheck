@@ -25,6 +25,7 @@ const ACTION_CATALOG = {
   'security-enable': { about: 'Turn on a GitHub security feature', params: { feature: '"alerts", "security-fixes", "secret-scanning", "push-protection", "code-scanning" or "private-reporting"' } },
   'protect-tags': { about: 'Add a ruleset that stops release tags being deleted or moved (needs admin; repository admins can still bypass it)', params: {} },
   'actions-settings': { about: 'Change a GitHub Actions setting of the repository (needs admin)', params: { setting: '"off" or "on" (GitHub Actions itself, for the whole repository), "read-token" (the default GITHUB_TOKEN becomes read-only) or "no-approve" (Actions can no longer approve pull requests)' } },
+  'charge-switch': { about: 'Turn a product GitHub charges for off or on in the repository (needs admin; GitHub Actions has its own action, actions-settings)', params: { product: '"lfs" (Git LFS), "code-quality", "secret-protection" or "code-security" (the last three only in repositories an organization owns)', setting: '"off" or "on"' } },
   'git-op-abort': { about: 'Abort an unfinished git operation that is in progress now (danger: its half-done work is dropped)', params: { op: '"rebase", "am", "merge", "cherry-pick", "revert" or "bisect"' } },
   'maintenance-register': { about: 'Register the repo for git maintenance (writes maintenance.repo in the global git config; schedules nothing)', params: {} },
   'worktree-prune': { about: 'Prune worktrees whose folders are gone', params: {} },

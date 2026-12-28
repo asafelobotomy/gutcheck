@@ -145,6 +145,7 @@ function collectFiles(dir) {
     license: has(/^(licen[cs]e|copying|copyright|unlicense)([.-][\w.-]+)?$/i) || names.includes('LICENSES'),
     readme: any(/^readme(\.[a-z]+)?$/i),
     gitignore: names.includes('.gitignore'),
+    lfs: names.includes('.gitattributes') && /^[^#\n]*\bfilter=lfs\b/m.test(safeRead(path.join(dir, '.gitattributes'))),
     security: any(/^security(\.[a-z]+)?$/i),
     contributing: any(/^contributing(\.[a-z]+)?$/i),
     codeOfConduct: any(/^code_of_conduct(\.[a-z]+)?$/i),
@@ -264,7 +265,7 @@ async function finish(local, ghRes, opts) {
     if (ghRes && ghRes.ok) {
       remote = { ...ghRes.snap, ci: { failed: [], error: null } };
       if (local.hasWorkflows && !remote.remote.archived) remote.ci = await gh.fetchFailedRuns(ref, remote.remote.defaultBranch, dir, { force: opts.force });
-      if (remote.remote.viewerPermission === 'ADMIN' && !remote.remote.archived) remote.security = await gh.fetchSecurity(ref, { force: opts.force });
+      if (remote.remote.viewerPermission === 'ADMIN' && !remote.remote.archived) remote.security = await gh.fetchSecurity(ref, { force: opts.force, ownedByOrg: remote.remote.ownerIsUser === false });
       if (remote.remote.viewerPermission === 'ADMIN' && !remote.remote.archived) {
         // Only repos with release-style tags need the tag-ruleset read; a repo without workflows only needs to know whether Actions is on.
         const rel = local.release || {};

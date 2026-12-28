@@ -331,7 +331,7 @@ Object.assign(ACTIONS, require('./actions-gitstate')({ fail, nothing, git, readG
 Object.assign(ACTIONS, require('./actions-edit')({ fail, nothing, git, gh, needRemote, defaultBranch, readGit, cleanText, readGh: (ctx, args) => ctx.run('gh', args, { cwd: os.homedir() }) }).actions);
 // The findings GutCheck cannot fix, as one GitHub issue for a person or coding agent: actions-issue.js.
 Object.assign(ACTIONS, require('./actions-issue')({ fail, nothing, gh, needRemote, defaultBranch, readGh: (ctx, args) => ctx.run('gh', args, { cwd: os.homedir() }) }));
-Object.assign(ACTIONS, require('./actions-rescue')({ fail, nothing }));
+Object.assign(ACTIONS, require('./actions-charges')({ fail, nothing, gh, needRemote }), require('./actions-rescue')({ fail, nothing }));
 const AGENT = require('./actions-agent');
 for (const t of ['permissions-prune', 'split-instructions', 'lsp-setup']) ACTIONS[t] = AGENT[t];
 

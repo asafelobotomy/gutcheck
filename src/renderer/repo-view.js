@@ -144,7 +144,7 @@ function settingsTab(r) {
   const finding = (id) => r.findings.some((f) => f.id === id);
   return [h('h3', {}, 'Repository settings'),
     h('div', { class: 'muted' }, `Your permission: ${r.remote.viewerPermission || 'unknown'}`),
-    ActionsView.can(r) ? line('power', 'GitHub Actions', ActionsView.enabled(r), ...ActionsView.buttons(r)) : null,
+    ...(ChargesView.can(r) ? Charges.SWITCHES.filter((c) => !c.notBilled(r)).map((c) => line('power', c.label, c.state(r), ...ChargesView.buttons(c, r))) : []),
     line('shield', 'Default branch protection', r.protection, r.protection === true && !RemoteView.isRemote(r) ? btn('Remove protection', act('unprotect-branch', {}), 'dng') : btn('Protect default branch…', act('protect-branch', { preset: 'minimal' }))),
     line('alert', 'Dependabot alerts', r.remote.alertsEnabled, r.remote.alertsEnabled === true ? null : btn('Enable Dependabot alerts', act('security-enable', { feature: 'alerts' }))),
     line('refresh', 'Dependabot security updates', finding('security-fixes-off') ? false : null, btn('Enable security updates', act('security-enable', { feature: 'security-fixes' }))),
@@ -183,7 +183,7 @@ function repoStatus(r) {
     g.dirty ? UI.icount('pencil', g.dirty, 'uncommitted changes', 'b-warn') : g.branch ? UI.badge('check', 'clean: nothing uncommitted', 'ok') : null,
     g.ahead ? UI.icount('arrowup', g.ahead, 'commits to push', 'b-warn') : null, g.behind ? UI.icount('arrowdown', g.behind, 'commits to pull') : null,
     r.prs?.length ? UI.icount('pr', r.prs.length, r.prs.length === 1 ? 'open PR' : 'open PRs') : null,
-    r.remote ? (ActionsView.enabled(r) === false ? UI.status('muted', 'Actions off') : failing ? UI.status('err', `CI failing`) : UI.status('ok', 'CI ok')) : UI.badge('cloudoff', 'no GitHub backup', 'warn'));
+    r.remote ? (Charges.find('actions').state(r) === false ? UI.status('muted', 'Actions off') : failing ? UI.status('err', `CI failing`) : UI.status('ok', 'CI ok')) : UI.badge('cloudoff', 'no GitHub backup', 'warn'));
 }
 
 function renderRepo() {
