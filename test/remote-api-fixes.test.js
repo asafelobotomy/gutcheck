@@ -24,6 +24,7 @@ const API = [
   { type: 'protect-branch', preset: 'minimal' },
   { type: 'protect-tags' },
   { type: 'actions-settings', setting: 'read-token' },
+  { type: 'charge-switch', product: 'lfs', setting: 'off' },
   { type: 'run-rerun', runId: 42 },
   { type: 'pr-merge', number: 7, method: 'squash', deleteBranch: true },
   { type: 'pr-close', number: 7 },

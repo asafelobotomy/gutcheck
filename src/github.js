@@ -274,12 +274,13 @@ async function fetchSecurity(ref, opts = {}) {
   if (!opts.force && hit && Date.now() - hit.at < TTL_MS) return hit.val;
   if (rate.core && rate.core.remaining < MIN_CORE) return null;
   const slug = `repos/${ref.owner}/${ref.name}`;
-  const [repo, cs, pvr] = await Promise.all([
+  const [repo, cs, pvr, cq] = await Promise.all([
     json('gh', ['api', slug, '--jq', '.security_and_analysis']),
     json('gh', ['api', `${slug}/code-scanning/default-setup`, '--jq', '{state: .state}']),
     json('gh', ['api', `${slug}/private-vulnerability-reporting`]),
+    opts.ownedByOrg ? json('gh', ['api', `${slug}/code-quality/setup`, '--jq', '{state: .state}']) : { ok: false }, // sold to organizations only
   ]);
-  noteCall('core', 3);
+  noteCall('core', opts.ownedByOrg ? 4 : 3);
   const st = (o, k) => (o && o[k] && o[k].status) || null;
   const sa = repo.ok ? repo.data : null;
   const val = {
@@ -289,6 +290,7 @@ async function fetchSecurity(ref, opts = {}) {
     codeScanning: cs.ok && cs.data ? cs.data.state : null,
     advancedSecurity: st(sa, 'advanced_security'),
     codeSecurity: st(sa, 'code_security'),
+    codeQuality: cq.ok && cq.data ? cq.data.state || null : null,
     privateReporting: pvr.ok && pvr.data ? !!pvr.data.enabled : null,
   };
   secCache.set(key, { at: Date.now(), val });

@@ -276,7 +276,7 @@ function renderMain() {
   else if (state.view === 'drift') renderDriftView();
   else if (state.view === 'overview') renderOverview();
   else if (state.view === 'github') GitHubView.render();
-  else if (state.view === 'actions') ActionsView.render();
+  else if (state.view === 'actions') ChargesView.render();
   else renderDashboard();
 }
 
